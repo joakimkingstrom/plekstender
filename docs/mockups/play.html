@@ -354,61 +354,66 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .case.cd .bk::before { content: ''; position: absolute; z-index: 2; left: 5px; top: 9%; width: 9px; height: 30px; border-radius: 2px; background: rgba(230,232,238,.32); box-shadow: 0 calc(var(--h) * .82 - 30px) 0 rgba(230,232,238,.32); pointer-events: none; }
 .case.cd .tray > .discwrap { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
 
-/* ---------- the tape's case, in 3D: a box with a lid on two pins at the spine; the cassette lies on
-   its side in the base's pocket, under the clear flaps along its edges, on the card that lists the songs.
-   It slides out from under them, over the low edge, onto the table; it turns over as a cassette does. */
-.case.tape { --tw: 30px; --lw: 22px; --cw: 26px; transform: rotateX(22deg) rotateY(24deg) rotateZ(3deg); }
+/* ---------- the tape's case, in 3D, as a real one: the base is an open box with the two spindles; the
+   lid (the card's front outside, the card's inside, with the songs, in it) holds the cassette under a clear
+   ledge along the hinge. Open, the lid lies flat with the tape in it; the tape slides out from under the
+   ledge, off the lid, onto the table; it turns over as a cassette does. */
+.case.tape { --tw: 30px; --lw: 30px; --cw: 26px; transform: rotateX(22deg) rotateY(24deg) rotateZ(3deg); }
 .case.tape:not(.open):hover { transform: rotateX(22deg) rotateY(24deg) rotateZ(3deg) translateZ(14px); }
-.case.tape.open { transform: translateX(calc(var(--w) / 2 - 190px)) rotateX(30deg); }
+.case.tape.open { transform: translateX(330px) rotateX(30deg); }
 .case.tape > *, .case.tape .pk, .case.tape .lid3, .case.tape .c3, .case.tape .c3flip { position: absolute; transform-style: preserve-3d; }
 .case.tape .tshadow { inset: 10px; border-radius: 10px; background: rgba(0,0,0,.55); filter: blur(18px); transform: translate3d(14px, 18px, -1px); }
+.case.tape.open .tshadow { inset: 10px -270px 10px 10px; transform: translate3d(-270px, 16px, -1px); }
 .case.tape .pk { inset: 0; }
-.pk .floor { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(160deg, rgba(78,80,90,.95), rgba(44,45,52,.97)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
-.case.tape .pk .jlist { inset: 9px; border-radius: 3px; transform: translateZ(1px); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
-.pk .spd { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; transform: translateZ(2px); background: radial-gradient(circle, transparent 0 30%, rgba(235,238,245,.5) 32% 46%, transparent 48%), repeating-conic-gradient(rgba(235,238,245,.55) 0 18deg, transparent 18deg 60deg); }
-/* the walls: clear plastic, seen from both sides */
-.pk .pw { position: absolute; background: linear-gradient(rgba(215,220,230,.30), rgba(215,220,230,.16)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.pk .floor { position: absolute; inset: 0; border-radius: 5px; background: linear-gradient(160deg, rgba(86,88,98,.96), rgba(46,47,54,.98)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); }
+.pk .floor::before { content: ''; position: absolute; left: 22px; right: 22px; top: 40px; bottom: 40px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.07); }
+/* the spindles the hubs sit on: little toothed posts */
+.pk .spd { position: absolute; width: 0; height: 0; transform-style: preserve-3d; }
+.pk .spd::before { content: ''; position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.18), transparent 70%); }
+.pk .spd i { position: absolute; left: -7px; top: 0; width: 14px; height: 15px; transform-origin: 50% 0; background: linear-gradient(rgba(210,214,224,.75), rgba(160,164,176,.8)); clip-path: polygon(15% 0, 85% 0, 100% 100%, 0 100%); }
+.pk .spd i:nth-child(1) { transform: rotateX(90deg); } .pk .spd i:nth-child(2) { transform: rotateZ(90deg) rotateX(90deg); }
+.pk .spd i:nth-child(3) { transform: rotateZ(45deg) rotateX(90deg); } .pk .spd i:nth-child(4) { transform: rotateZ(135deg) rotateX(90deg); }
+/* the base's walls: clear plastic, seen from both sides */
+.pk .pw { position: absolute; background: linear-gradient(rgba(215,220,230,.32), rgba(215,220,230,.18)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.22); }
 .pk .pw.t, .pk .pw.b { left: 0; width: var(--w); height: var(--tw); transform-origin: 50% 0; transform: rotateX(90deg); }
 .pk .pw.t { top: 0; } .pk .pw.b { top: var(--h); }
-.pk .pw.l { top: 0; left: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); background: linear-gradient(90deg, rgba(200,205,215,.4), rgba(200,205,215,.22)); }
-/* the open edge, low, with a dip for a finger: the way the tape comes out */
-.pk .pw.r { top: 0; left: var(--w); width: 9px; height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 62%, 70% 56%, 70% 44%, 0 38%); }
-/* the flaps the tape slides in under */
-.pk .flap { position: absolute; left: 0; width: var(--w); height: 26px; transform: translateZ(var(--tw)); background: linear-gradient(rgba(228,233,243,.42), rgba(228,233,243,.26)); box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
-.pk .flap.t { top: 0; border-radius: 5px 5px 0 0; } .pk .flap.b { bottom: 0; border-radius: 0 0 5px 5px; }
-.pk .flap::after { content: ''; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.7); box-shadow: 0 0 6px rgba(255,255,255,.25); }
-.pk .flap.t::after { bottom: 0; } .pk .flap.b::after { top: 0; }
-.case.tape .pin { position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f3f4f7, #9da1aa); }
-.case.tape .pin.t { top: 6px; transform: translateZ(var(--tw)); } .case.tape .pin.b { bottom: 6px; transform: translateZ(var(--tw)); }
-/* the lid: the J-card's front under clear plastic; the spine down its long edge; inside, clear */
-.case.tape .lid3 { inset: 0; transform-origin: 0 50% 0; transform: translateZ(var(--tw)); transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); }
-.case.tape.open .lid3 { transform: translateZ(var(--tw)) rotateY(-173deg); }
+.pk .pw.l, .pk .pw.r { top: 0; width: var(--tw); height: var(--h); transform-origin: 0 50%; transform: rotateY(-90deg); }
+.pk .pw.l { left: 0; } .pk .pw.r { left: var(--w); }
+.case.tape .pin { position: absolute; left: -5px; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #f3f4f7, #9da1aa); transform: translateZ(var(--tw)); }
+.case.tape .pin.t { top: 6px; } .case.tape .pin.b { bottom: 6px; }
+/* the lid: turns on the pins, and carries the card and the tape */
+.case.tape .lid3 { inset: 0; transform-origin: 0 50% 0; transform: translateZ(var(--tw)); transition: transform 1.2s cubic-bezier(.6, .05, .3, 1); }
+.case.tape.open .lid3 { transform: translateZ(var(--tw)) rotateY(-180deg); }
 .lid3 > div { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .lid3 .lo { inset: 0; transform: translateZ(var(--lw)); border-radius: 5px; overflow: hidden; }
 .lid3 .lo::after { content: ''; position: absolute; inset: 0; border-radius: 5px; box-shadow: inset 0 0 0 6px rgba(255,255,255,.13), inset 0 0 0 7px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.18) 38%, transparent 46%); }
-.lid3 .li { inset: 0; transform: rotateY(180deg); border-radius: 5px; background: rgba(200,205,215,.16); box-shadow: inset 0 0 0 6px rgba(255,255,255,.12), inset 0 0 0 7px rgba(0,0,0,.25); }
-.lid3 .li i { position: absolute; left: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55) 0 28%, rgba(255,255,255,.14) 30% 62%, transparent 64%); }
-.lid3 .li i:first-child { top: 31%; } .lid3 .li i:last-child { bottom: 31%; }
+.lid3 .li { inset: 0; transform: rotateY(180deg); border-radius: 5px; background: rgba(200,205,215,.2); }
+/* the card's inside (the songs), under the tape: it reads the right way once the lid's open */
+.case.tape .lid3 .jlist { inset: 9px; border-radius: 3px; transform: translateZ(-1px) rotateY(180deg); box-shadow: 0 0 0 1px rgba(0,0,0,.15); }
 .lid3 .le { background: linear-gradient(rgba(215,220,230,.42), rgba(215,220,230,.26)); }
 /* (each edge stands up from its side, facing out: top and left turn one way, bottom and right the other) */
 .lid3 .le.t, .lid3 .le.b { left: 0; width: var(--w); height: var(--lw); }
 .lid3 .le.t { top: 0; transform-origin: 50% 0; transform: rotateX(90deg); }
 .lid3 .le.b { top: calc(var(--h) - var(--lw)); transform-origin: 50% 100%; transform: rotateX(-90deg); }
 .lid3 .le.r { top: 0; height: var(--h); width: var(--lw); left: calc(var(--w) - var(--lw)); transform-origin: 100% 50%; transform: rotateY(90deg); }
-/* the spine, written on: seen when the case is shut */
+/* the spine, written on: seen when the case is shut (open, it's in the fold) */
 .lid3 .spine3 { top: 0; left: 0; width: calc(var(--lw) + var(--tw)); height: var(--h); transform-origin: 0 50%; transform: translateZ(calc(var(--tw) * -1)) rotateY(-90deg); transition: opacity .2s; }
-.case.tape.open .lid3 .spine3 { opacity: 0; } /* (the card's spine, the whole case's thickness; open, it's in the fold) */
+.case.tape.open .lid3 .spine3 { opacity: 0; }
 .lid3 .spine3 b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--ink) 8%, var(--paper)); color: var(--ink); writing-mode: vertical-rl; font-size: 24px; font-weight: 700; white-space: nowrap; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
-/* the cassette: a block, side A on top, side B under it, its edges in the shell's colour */
-.case.tape .c3 { left: 50%; top: 50%; width: 400px; height: 256px; margin: -128px 0 0 -200px; translate: 0 0 2px; rotate: 90deg; }
-.case.tape.out .c3 { animation: tapeout 1.1s cubic-bezier(.35, .1, .25, 1) forwards; }
+/* the ledge along the hinge that the tape slides in under (it keeps it in when the case is open) */
+.lid3 .ledge { left: 0; top: 0; width: 104px; height: var(--h); transform: translateZ(calc((var(--cw) + 3px) * -1)) rotateY(180deg); backface-visibility: visible !important; background: linear-gradient(90deg, rgba(232,236,244,.5), rgba(232,236,244,.36)); clip-path: polygon(0 26px, 26px 0, 100% 0, 100% 100%, 26px 100%, 0 calc(100% - 26px)); }
+.lid3 .lwall { left: 0; top: 0; width: calc(var(--cw) + 3px); height: var(--h); transform-origin: 0 50%; transform: rotateY(90deg); backface-visibility: visible !important; background: linear-gradient(90deg, rgba(225,230,240,.34), rgba(225,230,240,.22)); clip-path: polygon(0 0, 100% 26px, 100% calc(100% - 26px), 0 100%); }
+.lid3 .ledge::after { content: ''; position: absolute; left: 3px; top: 26px; bottom: 26px; width: 2px; background: rgba(255,255,255,.75); box-shadow: 0 0 6px rgba(255,255,255,.3); }
+/* the cassette: a block, side A and side B, its edges in the shell's colour; in the lid until it slides out */
+.case.tape .c3 { left: 50%; top: 50%; width: 400px; height: 256px; margin: -128px 0 0 -200px; transform: translateZ(-2px) rotateY(180deg) rotate(-90deg); }
+.case.tape.out .c3 { animation: tapeout 1.15s cubic-bezier(.35, .1, .25, 1) forwards; }
 @keyframes tapeout {
-  0% { translate: 0 0 2px; rotate: 90deg; }
-  38% { translate: 120px 0 14px; rotate: 90deg; }
-  100% { translate: var(--sx) var(--sy) 0; rotate: var(--sr); }
+  0% { translate: 0 0 0; rotate: z 0deg; }
+  45% { translate: 300px 0 -4px; rotate: z -20deg; }
+  100% { translate: var(--sx) var(--sy) calc(var(--tw) + 2px); rotate: z var(--sr); }
 }
 .c3 .csh { position: absolute; inset: 6px; border-radius: 14px; background: rgba(0,0,0,.6); filter: blur(12px); transform: translate3d(8px, 10px, -1px); opacity: 0; transition: opacity .6s; }
-.case.tape.out .c3 .csh { opacity: 1; transition-delay: .5s; }
+.case.tape.out .c3 .csh { opacity: 1; transition-delay: .6s; }
 .c3flip { inset: 0; transform-origin: 50% 50% calc(var(--cw) / 2); }
 .c3flip > * { position: absolute; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .c3flip .ca, .c3flip .cb { inset: 0; } .c3flip .ca { transform: translateZ(var(--cw)); } .c3flip .cb { transform: rotateY(180deg); }
