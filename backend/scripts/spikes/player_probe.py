@@ -221,7 +221,12 @@ def range_probe(plex: Plex, tracks: list[dict[str, Any]]) -> dict[str, Any]:
         ),
     ):
         # (Asked for as a file: with the client's Accept: application/json, Plex answers 503.)
-        resp = plex.http.get(part["key"], headers={"Range": rng, "Accept": "*/*"})
+        # (As another client: the 320 kbps decision asked for above stops this one direct-
+        # playing the file: "session lacking permission to direct play part".)
+        resp = plex.http.get(
+            part["key"],
+            headers={"Range": rng, "Accept": "*/*", "X-Plex-Client-Identifier": f"{CLIENT}-ranges"},
+        )
         out[label] = {
             "status": resp.status_code,
             "content_range": resp.headers.get("Content-Range"),
@@ -335,11 +340,13 @@ def stations_probe(plex: Plex, section: str, start_queue: bool) -> dict[str, Any
     }
     if start_queue and stations:
         machine = plex.get("/").get("machineIdentifier")
-        uri = f"server://{machine}/com.plexapp.plugins.library{stations[0]['key']}"
+        # As Plexamp starts library radio (seen in the server's log).
+        uri = (
+            f"server://{machine}/com.plexapp.plugins.library{stations[0]['key']}"
+            "?includeSharedContent=1&maxDegreesOfSeparation=2"
+        )
         try:
-            q = plex.post(
-                "/playQueues", type="audio", uri=uri, shuffle=0, repeat=0, includeChapters=0
-            )
+            q = plex.post("/playQueues", type="audio", uri=uri, includeLoudnessRamps=1)
         except httpx.HTTPError as e:
             out["queue"] = {"error": type(e).__name__}
         else:
@@ -351,9 +358,56 @@ def stations_probe(plex: Plex, section: str, start_queue: bool) -> dict[str, Any
                 "item_fields": sorted({k for i in items for k in i}),
                 "source": q.get("playQueueSourceURI"),
             }
+            out["ramps"] = ramps_probe(plex, q)
+            out["dj_path"] = path_probe(plex, section, items)
         print(f"   Play queue from the first station: {out['queue']}")
+        print(f"   Loudness ramps in it: {out.get('ramps')}")
+        print(f"   The DJ's path between its first two songs: {out.get('dj_path')}")
     print()
     return out
+
+
+def ramps_probe(plex: Plex, q: dict[str, Any]) -> dict[str, Any]:
+    """Spike 4 again: the fade ramps, asked for as Plexamp asks (includeLoudnessRamps=1)."""
+    qid = q.get("playQueueID")
+    try:
+        w = plex.get(f"/playQueues/{qid}", window=30, includeLoudnessRamps=1)
+    except httpx.HTTPError as e:
+        return {"error": type(e).__name__}
+    streams = [s for t in w.get("Metadata", []) if (s := audio_stream(t))]
+    with_ramps = [s for s in streams if s.get("startRamp") or s.get("endRamp")]
+    sample = with_ramps[0] if with_ramps else {}
+    return {
+        "tracks": len(streams),
+        "startRamp": sum(1 for s in streams if s.get("startRamp")),
+        "endRamp": sum(1 for s in streams if s.get("endRamp")),
+        # The ramps' format (numbers only: levels and times).
+        "sample": {k: sample.get(k) for k in ("startRamp", "endRamp") if sample.get(k)},
+    }
+
+
+def path_probe(plex: Plex, section: str, items: list[dict[str, Any]]) -> dict[str, Any]:
+    """Spike 2: Plexamp's DJ asks the server for a path between two songs (computePath) and puts
+    it into the queue after the playing one. Asked here between the queue's first two songs."""
+    if len(items) < 2:
+        return {"error": "fewer than two songs"}
+    a, b = items[0].get("ratingKey"), items[1].get("ratingKey")
+    try:
+        r = plex.get(
+            f"/library/sections/{section}/computePath",
+            startID=a,
+            endID=b,
+            excludeElements="Media,Genre,Mood,Style",
+        )
+    except httpx.HTTPError as e:
+        return {"error": type(e).__name__}
+    path = r.get("Metadata", [])
+    return {
+        "songs": len(path),
+        "keys_in_order": [str(m.get("ratingKey")) for m in path][:12],
+        "ends_given": [str(a), str(b)],
+        "fields": sorted({k for m in path for k in m})[:40],
+    }
 
 
 def history_count(plex: Plex, key: str) -> int:
