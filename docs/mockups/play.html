@@ -175,6 +175,35 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .gig .when b { display: block; font-family: var(--display); font-size: 20px; padding: 2px 0 4px; }
 .gig .t { font-weight: 600; } .gig .s { color: var(--muted); font-size: 12px; }
 
+/* ---------- part 2: the quick-actions menu; 1-tap (play button, and "…" for the menu) or 2-tap (the menu, then the choice) ---------- */
+.more { all: unset; cursor: pointer; position: absolute; z-index: 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #fff; background: rgba(0,0,0,.55); opacity: 0; transition: opacity .15s; }
+.more .icon { width: 16px; height: 16px; }
+.tile .more { top: 8px; right: 8px; }
+.song .more, .si .more { position: static; flex: none; background: none; color: var(--muted); }
+.si .more { width: 24px; height: 24px; }
+.song .more:hover, .si .more:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+.tile:hover .more, .song:hover .more, .si:hover .more, .more:focus-visible, .more[aria-expanded="true"] { opacity: 1; }
+.si:hover .eq { display: none; }
+.side.rail .si .more { display: none; }
+.tap2 :is(#main, #side) :is(.play, .more) { display: none !important; }
+.tap2 :is(#main, #side) [data-item] { cursor: pointer; }
+.tap2 #main .tile:active img, .tap2 #main .tile:active .quad { transform: scale(.98); }
+.qmenu { width: 264px; padding: 6px; }
+.qmenu .qh { display: flex; gap: 10px; align-items: center; padding: 6px 6px 10px; border-bottom: 1px solid var(--border); margin-bottom: 4px; min-width: 0; }
+.qmenu .qh img { width: 42px; height: 42px; border-radius: 5px; flex: none; object-fit: cover; }
+.qmenu .qh.round img { border-radius: 50%; }
+.qmenu .qh div { min-width: 0; }
+.qmenu .qh b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qmenu .qh span { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qmenu .mi { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 11px; width: 100%; padding: 7px 8px; border-radius: 8px; font-size: 13px; }
+.qmenu .mi:hover, .qmenu .mi:focus-visible { background: var(--surface-2); }
+.qmenu .mi .icon { width: 17px; height: 17px; color: var(--muted); flex: none; }
+.qmenu .mi:hover .icon { color: var(--text); }
+.qmenu .mi .go { margin-left: auto; width: 14px; height: 14px; }
+.qmenu .mi small { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+.qmenu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 2px; }
+.qmenu .back { color: var(--muted); }
+
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
 .np .npclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
@@ -545,6 +574,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   <div class="pop pathpop" id="path" hidden></div>
   <div class="pop moarpop" id="moarpop" hidden></div>
   <div class="pop wpick" id="wpick" hidden></div>
+  <div class="pop qmenu" id="qmenu" role="menu" hidden></div>
   <div class="full" id="full" hidden></div>
   <div class="tune" id="tune" hidden></div>
 </div>
@@ -675,7 +705,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
 
   // ---------- state ----------
-  const S = { page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
+  const S = { links: 'on', tap: 'one', page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
@@ -722,6 +752,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     ['mode', 'Mode', () => [['app', 'Explore'], ['play', 'Play']]],
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
+    ['tap', 'Tapping', () => [['one', '1-tap'], ['two', '2-tap']]],
     ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
     ['sidebar', 'Sidebar (Play)', () => [['on', 'On'], ['off', 'Off']]],
     ['theme', 'Theme', () => [['dark', 'Dark'], ['light', 'Light']]],
@@ -776,7 +807,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('switch').innerHTML = play ? `← ${other}` : `${ICON.play.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')} Play`
     $('switch').dataset.tip = play ? `Back to ${other}` : 'Play: the player'
     $('side').hidden = !(play && S.sidebar === 'on')
-    renderSide()
+    renderSide(); $('app').classList.toggle('tap2', S.tap === 'two')
     $('main').innerHTML = play ? renderPage()
       : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(albumTile).join('')}</div>`
     $('qside').classList.toggle('on', qSide())
@@ -986,9 +1017,9 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   }
   document.addEventListener('click', (e) => {
     const path = e.composedPath()
-    for (const id of ['queue', 'path', 'moarpop', 'wpick']) {
+    for (const id of ['queue', 'path', 'moarpop', 'wpick', 'qmenu']) {
       const p = $(id)
-      if (p.hidden || path.includes(p) || path.some((n) => n.dataset?.pop === id)) continue
+      if (p.hidden || path.includes(p) || path.some((n) => n.dataset?.pop === id) || (id === 'qmenu' && path.includes(menuOpener))) continue
       p.hidden = true
     }
   })
@@ -1415,7 +1446,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      const open = ['queue', 'path', 'moarpop'].find((id) => !$(id).hidden)
+      const open = ['queue', 'path', 'moarpop', 'wpick', 'qmenu'].find((id) => !$(id).hidden)
       if (open) $(open).hidden = true
       else if (S.full && S.panel) setPanel('')
       else if (S.full) closeFull()
@@ -1566,13 +1597,15 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   }
 
   // ---------- tiles ----------
-  const playBtn = (ref, what) => `<button class="play" type="button" data-playit="${ref}" data-tip="Play ${what}">${ICON.play}</button>`
+  ICON.more = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>'
+  const moreBtn = (ref) => `<button class="more" type="button" data-more="${ref}" aria-haspopup="menu" data-tip="More">${ICON.more}</button>`
+  const playBtn = (ref, what) => `<button class="play" type="button" data-playit="${ref}" data-tip="Play ${what}">${ICON.play}</button>${moreBtn(ref)}`
   const albumTile = (a) => `<div class="tile" data-item="album:${a.id}"><img src="${a.src}" alt="">${playBtn('album:' + a.id, a.title)}<div class="t">${a.title}</div><div class="s">${a.artist} · ${a.year}</div></div>`
   const mixTile = (m) => `<div class="tile" data-item="mix:${m.id}"><div class="quad">${m.albums.map((i) => `<img src="${ALBUMS[i].src}" alt="">`).join('')}</div>${playBtn('mix:' + m.id, m.name)}<div class="t">${m.name}</div><div class="s">${m.about}</div></div>`
   const stationTile = (st) => `<div class="tile" data-item="station:${st.id}"><img src="${artFor(st.seed, st.name, 'Radio')}" alt="">${playBtn('station:' + st.id, st.name)}<div class="t">${st.name}</div><div class="s">${stationLine(st)}</div></div>`
   const stationLine = (st) => [st.dj ? `DJ ${st.dj}` : 'No DJ', !st.rules.skip ? 'no skips' : '', st.dials.energy < .3 ? 'calm' : st.dials.energy > .7 ? 'lively' : ''].filter(Boolean).join(' · ')
   const artistTile = (i) => `<div class="tile round" data-item="artist:${i}"><img src="${artistPic(i)}" alt="">${playBtn('artist:' + i, ARTISTS[i])}<div class="t">${ARTISTS[i]}</div><div class="s">${INFO[i].genre}</div></div>`
-  const songRow = (x) => `<div class="song" data-item="track:${x.key}"><img src="${x.album.src}" alt=""><button class="play" type="button" data-playit="track:${x.key}" data-tip="Play ${x.title}">${ICON.play}</button><div class="txt"><div class="t">${x.title}</div><div class="s">${x.album.artist} · ${x.album.title}</div></div></div>`
+  const songRow = (x) => `<div class="song" data-item="track:${x.key}"><img src="${x.album.src}" alt=""><button class="play" type="button" data-playit="track:${x.key}" data-tip="Play ${x.title}">${ICON.play}</button><div class="txt"><div class="t">${x.title}</div><div class="s">${x.album.artist} · ${x.album.title}</div></div>${moreBtn('track:' + x.key)}</div>`
 
   // ---------- the sidebar: what's pinned (artists, albums, playlists, radios, mixes), the radios, the playlists ----------
   ICON.sidebar = sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>')
@@ -1596,7 +1629,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     const item = (ref) => {
       const f = refInfo(ref); if (!f) return ''
       const on = ref === srcRef && S.np !== 'off'
-      return `<div class="si ${f.round ? 'round' : ''} ${on ? 'on' : ''}" data-item="${ref}" ${SIDE.rail ? `data-tip="${f.name}"` : ''}><span class="pic"><img src="${f.img}" alt=""><button class="play" type="button" data-playit="${ref}" data-tip="Play ${f.name}">${ICON.play}</button></span><span class="nm"><b>${f.name}</b><span>${f.sub}</span></span>${on ? EQ : ''}</div>`
+      return `<div class="si ${f.round ? 'round' : ''} ${on ? 'on' : ''}" data-item="${ref}" ${SIDE.rail ? `data-tip="${f.name}"` : ''}><span class="pic"><img src="${f.img}" alt=""><button class="play" type="button" data-playit="${ref}" data-tip="Play ${f.name}">${ICON.play}</button></span><span class="nm"><b>${f.name}</b><span>${f.sub}</span></span>${on ? EQ : ''}${moreBtn(ref)}</div>`
     }
     const sec = (key, title, refs, add, empty) => `<div class="sh"><button class="shb" type="button" data-sec="${key}" aria-expanded="${!SIDE.shut[key]}" ${SIDE.rail ? `data-tip="${title}"` : ''}>${ICON.chevD}<span>${title}</span></button>${add ? `<button class="ib sm" type="button" data-sadd="${key}" data-tip="${add}">${ICON.plus}</button>` : ''}</div>
       <div class="sec" ${SIDE.shut[key] ? 'hidden' : ''}>${refs.length ? refs.map(item).join('') : `<div class="empty">${empty}</div>`}</div>`
@@ -1608,10 +1641,11 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   }
   $('side').addEventListener('click', (e) => {
     if (e.target.closest('[data-playit]')) return playItem(e.target.closest('[data-playit]').dataset.playit)
+    const more = e.target.closest('[data-more]'); if (more) return openMenu(more.dataset.more, more)
     if (e.target.closest('[data-rail]')) { SIDE.rail = !SIDE.rail; saveSide(); hideTip(); return renderSide() }
     const sh = e.target.closest('[data-sec]'); if (sh) { const k = sh.dataset.sec; SIDE.shut[k] = !SIDE.shut[k]; saveSide(); return renderSide() }
     const add = e.target.closest('[data-sadd]'); if (add) return add.dataset.sadd === 'radios' ? openStation(null) : toast('A new playlist (as the app makes them today)')
-    const it = e.target.closest('.si'); if (it) openItem(it.dataset.item)
+    const it = e.target.closest('.si'); if (it) S.tap === 'two' ? openMenu(it.dataset.item, it, e) : openItem(it.dataset.item)
   })
   // An item's own page (not in this mockup, except a station's editor).
   function openItem(ref) {
@@ -1620,6 +1654,122 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     toast(`${refInfo(ref).name}: its page (not part of this mockup)`)
   }
   function openStation(id) { toast(id ? 'The station editor: coming in this part' : 'A new station: coming in this part') }
+
+  // ---------- the quick-actions menu ----------
+  // 1-tap: a cover's play button plays, its "…" opens this menu (and a click elsewhere on it, its page).
+  // 2-tap: there's no play button or "…": a click opens this menu, and the choice in it is the second.
+  // A right click opens it either way. What doesn't apply isn't in it: no "Go to album" on an album,
+  // nothing to queue with nothing playing, "Show versions" only when there are some, "Share" only
+  // when public links are on.
+  Object.assign(ICON, {
+    playNext: sv('<path d="M3 6h11M3 12h8M3 18h8M15 13.5l6 3.5-6 3.5z"/>'),
+    addQueue: sv('<path d="M3 6h13M3 12h13M3 18h8M18 15v6M15 18h6"/>'),
+    radio: sv('<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/>'),
+    versions: sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+    listAdd: sv('<path d="M3 6h12M3 12h12M3 18h6M17 14v6M14 17h6"/>'),
+    disc: sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>'),
+    user: sv('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+    share: sv('<path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>'),
+    tape: sv('<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><circle cx="16" cy="11" r="2"/><path d="M6.5 19l1.5-3.5h8l1.5 3.5"/>'),
+    save: sv('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-6h8v6"/>'),
+  })
+  const shareOn = () => S.links === 'on'
+  const versionsOf = (x) => ALBUMS.flatMap(tracksOf).filter((y) => y.title === x.title && y.key !== x.key).slice(0, 5)
+  const tracksFor = (ref) => {
+    const [k, id] = ref.split(':')
+    if (k === 'album') return tracksOf(ALBUMS[+id])
+    if (k === 'track') return [trackByKey(id)]
+    if (k === 'mix') return mixQueue(MIXES.find((x) => x.id === id).seed, 30, '')
+    if (k === 'playlist') { const pl = PLAYLISTS.find((x) => x.id === id); return mixQueue(pl.seed, Math.min(pl.count, 40), '') }
+    if (k === 'artist') return ALBUMS.filter((al) => al.artist === ARTISTS[+id]).flatMap(tracksOf).sort((x, y) => y.pop - x.pop).slice(0, 20)
+    return []
+  }
+  function menuItems(ref) {
+    const [k, id] = ref.split(':'), live = S.np !== 'off', pinned = SIDE.pins.includes(ref), canPin = k !== 'track'
+    const it = (act, icon, label, more = '') => `<button class="mi" type="button" role="menuitem" data-act="${act}">${icon}<span>${label}</span>${more}</button>`
+    const out = [it('play', ICON.play, 'Play')]
+    if (['album', 'mix', 'playlist', 'artist'].includes(k)) out.push(it('shuffle', ICON.shuffle, 'Shuffle'))
+    if (live && k !== 'station') out.push(it('next', ICON.playNext, 'Play next'), it('queue', ICON.addQueue, 'Add to the queue'))
+    out.push('<hr>')
+    if (k === 'track' || k === 'album' || k === 'artist') out.push(it('radio', ICON.radio, { track: 'Song radio', album: 'Album radio', artist: 'Artist radio' }[k]))
+    if (k === 'track' && (trackByKey(id).cover || versionsOf(trackByKey(id)).length)) out.push(it('versions', ICON.versions, 'Show versions', ICON.chevR.replace('class="icon"', 'class="icon go"')))
+    if (k === 'track' || k === 'album') out.push(it('addto', ICON.listAdd, 'Add to a playlist', ICON.chevR.replace('class="icon"', 'class="icon go"')))
+    if (k === 'mix') out.push(it('keep', ICON.save, 'Keep it as a playlist'))
+    if (k === 'playlist') out.push(it('tape', ICON.tape, 'Make a mix tape'), it('cd', ICON.disc, 'Burn a CD'))
+    if (k === 'station') out.push(it('edit', ICON.pencil, 'Edit the station'))
+    if (k === 'track') out.push(it('goalbum', ICON.disc, 'Go to the album'))
+    if (k === 'track' || k === 'album') out.push(it('goartist', ICON.user, 'Go to the artist'))
+    if (canPin) out.push(it('pin', pinned ? ICON.unpin : ICON.pin, pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'))
+    if ((k === 'track' || k === 'album') && shareOn()) out.push(it('share', ICON.share, 'Share a link'))
+    return out.join('').replace(/<hr>$/, '')
+  }
+  let menuFor = null, menuOpener = null
+  function openMenu(ref, el, ev) {
+    const m = $('qmenu')
+    if (!m.hidden && menuFor === ref && menuOpener === el) return closeMenu()
+    for (const id of ['queue', 'path', 'moarpop', 'wpick']) $(id).hidden = true
+    hideTip(); menuFor = ref; menuOpener?.setAttribute('aria-expanded', 'false'); menuOpener = el; el.setAttribute?.('aria-expanded', 'true')
+    menuPage('main')
+    m.hidden = false
+    const a = $('app').getBoundingClientRect(), r = el.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight
+    let x = ev?.clientX ?? r.right, y = ev?.clientY ?? r.top + r.height / 2 // (from a click: where it was; from "…": beside it)
+    if (!ev) { x = r.right + 6; y = r.top; if (x + w > a.right - 8) x = r.left - w - 6 }
+    m.style.left = Math.max(a.left + 8, Math.min(a.right - w - 8, x)) - a.left + 'px'
+    m.style.top = Math.max(a.top + 8, Math.min(a.bottom - h - 8, y)) - a.top + 'px'; m.style.bottom = 'auto'
+    m.querySelector('.mi')?.focus({ preventScroll: true })
+  }
+  function closeMenu() { $('qmenu').hidden = true; menuOpener?.setAttribute?.('aria-expanded', 'false'); menuOpener = null }
+  function menuPage(page) {
+    const ref = menuFor, f = refInfo(ref), m = $('qmenu')
+    const head = `<div class="qh ${f.round ? 'round' : ''}"><img src="${f.img}" alt=""><div><b>${f.name}</b><span>${f.sub}</span></div></div>`
+    const back = `<button class="mi back" type="button" data-act="back">${ICON.chevL}<span>Back</span></button><hr>`
+    if (page === 'main') m.innerHTML = head + menuItems(ref)
+    if (page === 'addto') m.innerHTML = head + back + PLAYLISTS.map((pl) => `<button class="mi" type="button" data-act="addto:${pl.id}">${ICON.listAdd}<span>${pl.name}</span><small>${pl.count}</small></button>`).join('') + `<button class="mi" type="button" data-act="newpl">${ICON.plus}<span>A new playlist…</span></button>`
+    if (page === 'versions') {
+      const x = trackByKey(ref.split(':')[1])
+      m.innerHTML = head + back + (x.cover ? `<button class="mi" type="button" data-act="orig">${ICON.versions}<span>The original: ${x.cover[0]}, ${x.cover[1]}</span></button>` : '') +
+        versionsOf(x).map((y) => `<button class="mi" type="button" data-act="playv:${y.key}"><img src="${y.album.src}" alt="" style="width:26px;height:26px;border-radius:3px"><span>${y.album.artist} · ${y.album.title}</span><small>${y.album.year}</small></button>`).join('')
+    }
+    m.querySelector('.mi')?.focus({ preventScroll: true })
+  }
+  $('qmenu').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return
+    const ref = menuFor, [k, id] = ref.split(':'), [act, arg] = b.dataset.act.split(':'), f = refInfo(ref)
+    if (act === 'back') return menuPage('main')
+    if (act === 'addto' && !arg) return menuPage('addto')
+    if (act === 'versions') return menuPage('versions')
+    closeMenu()
+    const items = () => tracksFor(ref).map((x) => ({ ...x, by: '' }))
+    if (act === 'play') playItem(ref)
+    if (act === 'shuffle') { playItem(ref); shuffle = true; renderNow() }
+    if (act === 'next') { queue.splice(at + 1, 0, ...items()); renderNow(); toast(`Plays next: ${f.name}`) }
+    if (act === 'queue') { queue.push(...items()); renderNow(); toast(`Added to the queue: ${f.name}`) }
+    if (act === 'radio') { srcRef = ref; startQueue('radio', mixQueue(hash(ref) % 997, 22, 'DJ'), `${f.name} radio`) }
+    if (act === 'playv') playItem('track:' + arg)
+    if (act === 'orig') toast("The original isn't in your library; it's in the cover-song stats")
+    if (act === 'addto') toast(`Added to ${PLAYLISTS.find((x) => x.id === arg).name}: ${f.name}`)
+    if (act === 'newpl') toast(`A new playlist with ${f.name} in it`)
+    if (act === 'keep') toast(`${f.name} is now one of your playlists`)
+    if (act === 'goalbum' || act === 'goartist') toast(`${act === 'goalbum' ? trackByKey(id).album.title : (k === 'album' ? ALBUMS[+id] : trackByKey(id).album).artist}: its page (not part of this mockup)`)
+    if (act === 'pin') { const i = SIDE.pins.indexOf(ref); if (i < 0) SIDE.pins.push(ref); else SIDE.pins.splice(i, 1); saveSide(); renderSide(); toast(i < 0 ? `Pinned to the sidebar: ${f.name}` : `Unpinned: ${f.name}`) }
+    if (act === 'edit') openStation(id)
+    if (act === 'share') openShare(ref)
+    if (act === 'tape' || act === 'cd') openTapeMaker(ref, act)
+  })
+  // The page's items: "…" (1-tap), a click (2-tap: the menu; 1-tap: its page), a right click (the menu).
+  $('main').addEventListener('click', (e) => {
+    if (e.target.closest('.home.editing')) return
+    const more = e.target.closest('[data-more]'); if (more) return openMenu(more.dataset.more, more)
+    if (e.target.closest('button')) return
+    const it = e.target.closest('[data-item]'); if (!it) return
+    if (S.tap === 'two') openMenu(it.dataset.item, it, e); else openItem(it.dataset.item)
+  })
+  for (const box of [$('main'), $('side')]) box.addEventListener('contextmenu', (e) => {
+    const it = e.target.closest('[data-item]'); if (!it || e.target.closest('.home.editing')) return
+    e.preventDefault(); openMenu(it.dataset.item, it, e)
+  })
+  function openShare(ref) { toast(`Sharing ${refInfo(ref).name}: coming in this part`) }
+  function openTapeMaker(ref, kind) { toast(`${kind === 'tape' ? 'A mix tape' : 'A CD'} of ${refInfo(ref).name}: coming in this part`) }
 
   // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
   const WIDGETS = {
