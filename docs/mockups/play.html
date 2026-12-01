@@ -81,13 +81,40 @@ body { display: flex; flex-direction: column; }
 .avatar { width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(135deg, #8a6, #365); }
 
 .body { flex: 1; display: flex; min-height: 0; }
-.side { width: 232px; flex: none; border-right: 1px solid var(--border); padding: 16px 12px calc(var(--bar) + 16px); overflow: auto; }
-.side h4 { margin: 14px 8px 6px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-.side a { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 13px; }
-.side a:hover { background: var(--surface-2); }
-.side img { width: 32px; height: 32px; border-radius: 4px; }
-.side img.round { border-radius: 50%; }
-.side .note { margin: 18px 8px 0; font-size: 11px; color: var(--muted); }
+.side { width: 240px; flex: none; border-right: 1px solid var(--border); padding: 10px 10px calc(var(--bar) + 16px); overflow: auto; overflow-x: hidden; transition: width .3s var(--ease); }
+/* the sidebar (a setting, each person's own): what's pinned, the radios, the playlists; narrow: pictures only */
+.side .stop { display: flex; justify-content: flex-end; margin-bottom: 2px; }
+.side .sh { display: flex; align-items: center; margin: 10px 0 2px; }
+.side .shb { all: unset; cursor: pointer; flex: 1; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-radius: 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.side .shb:hover { color: var(--text); }
+.side .shb .icon { width: 13px; height: 13px; transition: transform .2s; }
+.side .shb[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+.side .sh .ib { width: 24px; height: 24px; } .side .sh .ib .icon { width: 15px; height: 15px; }
+.side .sec { display: grid; gap: 1px; overflow: hidden; }
+.side .sec[hidden] { display: none; }
+.si { position: relative; display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 8px; font-size: 13px; cursor: pointer; min-width: 0; }
+.si:hover { background: var(--surface-2); }
+.si .pic { position: relative; flex: none; width: 34px; height: 34px; }
+.si .pic img { width: 100%; height: 100%; border-radius: 5px; display: block; object-fit: cover; }
+.si.round .pic img { border-radius: 50%; }
+.si .pic .play { all: unset; cursor: pointer; position: absolute; inset: 0; border-radius: inherit; display: grid; place-items: center; background: rgba(0,0,0,.5); color: #fff; opacity: 0; transition: opacity .15s; border-radius: 5px; }
+.si.round .pic .play { border-radius: 50%; }
+.si .pic .play .icon { width: 14px; height: 14px; }
+.si:hover .pic .play { opacity: 1; }
+.si .nm { min-width: 0; flex: 1; }
+.si .nm b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si .nm span { display: block; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.si.on .nm b { color: var(--accent); }
+.si .eq { flex: none; margin-right: 4px; }
+.side .empty { color: var(--muted); font-size: 12px; padding: 4px 8px 8px; }
+.side.rail { width: 66px; }
+.side.rail .nm, .side.rail .shb span, .side.rail .sh .ib, .side.rail .si .eq, .side.rail .empty { display: none; }
+.side.rail .shb { justify-content: center; padding: 6px 0; }
+.side.rail .sh { border-top: 1px solid var(--border); margin-top: 8px; }
+.side.rail .si { justify-content: center; padding: 5px 0; }
+.side.rail .si.on .pic { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.side.rail .si.round.on .pic { border-radius: 50%; }
+.side.rail .stop { justify-content: center; }
 main { flex: 1; min-width: 0; overflow: auto; padding: 22px 26px calc(var(--bar) + 30px); }
 main h2 { font-family: var(--display); font-size: 22px; margin: 0 0 14px; }
 main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
@@ -668,6 +695,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   // The queue: an album (and what MOAR! adds), a playlist, a radio's choices (marked by who put them
   // there), or a radio that can't be skipped (Deep cuts, no skips).
   let srcLabel = null // what's playing, when it's named (a mix, a station…)
+  let srcRef = 'album:0' // what's playing, as a sidebar item would name it
   let queue = [], at = 0, t = 41, playing = true, shuffle = false, rep = 'off', srcAlbum = ALBUMS[0]
   const albumQueue = (al) => tracksOf(al).map((x) => ({ ...x, by: '' }))
   function mixQueue(seed, n, by) {
@@ -678,6 +706,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   }
   function setFrom(v) {
     S.from = v; srcAlbum = ALBUMS[0]; srcLabel = null; rep = 'off'; shuffle = false
+    srcRef = { album: 'album:0', playlist: 'playlist:p0', radio: 'station:s0', noskip: 'station:s1' }[v]
     queue = v === 'album' ? albumQueue(srcAlbum) : v === 'playlist' ? mixQueue(11, 34, '') : v === 'radio' ? mixQueue(23, 22, 'DJ') : mixQueue(37, 22, '')
     at = 2; t = 41
   }
@@ -747,17 +776,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('switch').innerHTML = play ? `← ${other}` : `${ICON.play.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')} Play`
     $('switch').dataset.tip = play ? `Back to ${other}` : 'Play: the player'
     $('side').hidden = !(play && S.sidebar === 'on')
-    $('side').innerHTML = `
-      <h4>Pinned</h4>
-      ${[ALBUMS[0], ALBUMS[4], ALBUMS[9]].map((a) => `<a href="#" onclick="return false"><img src="${a.src}" alt="">${a.title}</a>`).join('')}
-      ${[ARTISTS[1], ARTISTS[3]].map((n, i) => `<a href="#" onclick="return false"><img class="round" src="${ALBUMS[i * 5 + 1].src}" alt="">${n}</a>`).join('')}
-      <h4>Radios</h4>
-      <a href="#" onclick="return false"><img src="${ALBUMS[7].src}" alt="">Library radio · Stretch</a>
-      <a href="#" onclick="return false"><img src="${ALBUMS[11].src}" alt="">Deep cuts, no skips</a>
-      <h4>Playlists</h4>
-      <a href="#" onclick="return false"><img src="${ALBUMS[12].src}" alt="">Rainy Sunday</a>
-      <a href="#" onclick="return false"><img src="${ALBUMS[2].src}" alt="">Gigs in December</a>
-      <div class="note">The sidebar is a setting (per user). Part 2 of the mockup works it out properly.</div>`
+    renderSide()
     $('main').innerHTML = play ? renderPage()
       : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(albumTile).join('')}</div>`
     $('qside').classList.toggle('on', qSide())
@@ -766,7 +785,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   $('nav').addEventListener('click', (e) => { const a = e.target.closest('[data-page]'); if (a) go(a.dataset.page) })
   function go(page) { if (S.page === page) return; S.page = page; homeEditing = false; apply(); $('main').scrollTop = 0 }
   $('switch').onclick = () => set('mode', S.mode === 'play' ? 'app' : 'play')
-  function playAlbum(al) { S.from = 'album'; srcAlbum = al; srcLabel = null; rep = 'off'; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
+  function playAlbum(al) { S.from = 'album'; srcAlbum = al; srcLabel = null; srcRef = 'album:' + al.id; rep = 'off'; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
 
   // ---------- the bar and the mini player: one element, moved with a bit of give ----------
   // The move goes a little way, meets a "wall" and pushes against it for a moment, then breaks
@@ -903,7 +922,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('qbtn').classList.toggle('on', qSide())
     $('qbtn').dataset.tip = qSide() ? 'Hide the queue (it stays pinned)' : S.qpin ? 'The queue (pinned to the side)' : 'Queue (double-click to pin it to the side)'
     for (const b of document.querySelectorAll('.moarbtn')) b.dataset.tip = MOAR.mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
-    renderQueue(); renderInfo()
+    renderQueue(); renderInfo(); renderSide()
     if (S.full) renderFull()
     tick()
   }
@@ -1537,6 +1556,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   function startQueue(from, q, label, i = 0) { S.from = from; srcLabel = label; rep = 'off'; shuffle = false; queue = q; at = i; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
   function playItem(ref) {
     const [kind, id] = ref.split(':')
+    srcRef = ref
     if (kind === 'album') return playAlbum(ALBUMS[+id])
     if (kind === 'track') { const x = trackByKey(id); srcAlbum = x.album; return startQueue('album', albumQueue(x.album), null, x.n - 1) }
     if (kind === 'mix') { const m = MIXES.find((x) => x.id === id); return startQueue('playlist', mixQueue(m.seed, 30, ''), m.name) }
@@ -1553,6 +1573,53 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const stationLine = (st) => [st.dj ? `DJ ${st.dj}` : 'No DJ', !st.rules.skip ? 'no skips' : '', st.dials.energy < .3 ? 'calm' : st.dials.energy > .7 ? 'lively' : ''].filter(Boolean).join(' · ')
   const artistTile = (i) => `<div class="tile round" data-item="artist:${i}"><img src="${artistPic(i)}" alt="">${playBtn('artist:' + i, ARTISTS[i])}<div class="t">${ARTISTS[i]}</div><div class="s">${INFO[i].genre}</div></div>`
   const songRow = (x) => `<div class="song" data-item="track:${x.key}"><img src="${x.album.src}" alt=""><button class="play" type="button" data-playit="track:${x.key}" data-tip="Play ${x.title}">${ICON.play}</button><div class="txt"><div class="t">${x.title}</div><div class="s">${x.album.artist} · ${x.album.title}</div></div></div>`
+
+  // ---------- the sidebar: what's pinned (artists, albums, playlists, radios, mixes), the radios, the playlists ----------
+  ICON.sidebar = sv('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>')
+  ICON.chevD = sv('<path d="m6 9 6 6 6-6"/>', 2.4)
+  const SIDE = { pins: ['album:0', 'artist:1', 'station:s0', 'album:4', 'mix:m0', 'artist:3', 'album:9'], shut: {}, rail: false, ...JSON.parse(localStorage.getItem('play-mock-side') || '{}') }
+  const saveSide = () => localStorage.setItem('play-mock-side', JSON.stringify(SIDE))
+  function refInfo(ref) {
+    const [k, id] = ref.split(':')
+    if (k === 'album') { const a = ALBUMS[+id]; return { name: a.title, sub: a.artist, img: a.src } }
+    if (k === 'artist') return { name: ARTISTS[+id], sub: 'Artist', img: artistPic(+id), round: true }
+    if (k === 'playlist') { const pl = PLAYLISTS.find((x) => x.id === id); return { name: pl.name, sub: `Playlist · ${pl.count} songs`, img: ALBUMS[pl.album].src } }
+    if (k === 'station') { const st = STATIONS.find((x) => x.id === id); return st && { name: st.name, sub: 'Radio · ' + stationLine(st), img: artFor(st.seed, st.name, 'Radio') } }
+    if (k === 'mix') { const m = MIXES.find((x) => x.id === id); return { name: m.name, sub: 'Mix', img: ALBUMS[m.albums[0]].src } }
+    if (k === 'track') { const x = trackByKey(id); return { name: x.title, sub: x.album.artist, img: x.album.src } }
+  }
+  function renderSide() {
+    const play = S.mode === 'play', side = $('side')
+    side.hidden = !(play && S.sidebar === 'on')
+    if (side.hidden) return
+    side.classList.toggle('rail', !!SIDE.rail)
+    const item = (ref) => {
+      const f = refInfo(ref); if (!f) return ''
+      const on = ref === srcRef && S.np !== 'off'
+      return `<div class="si ${f.round ? 'round' : ''} ${on ? 'on' : ''}" data-item="${ref}" ${SIDE.rail ? `data-tip="${f.name}"` : ''}><span class="pic"><img src="${f.img}" alt=""><button class="play" type="button" data-playit="${ref}" data-tip="Play ${f.name}">${ICON.play}</button></span><span class="nm"><b>${f.name}</b><span>${f.sub}</span></span>${on ? EQ : ''}</div>`
+    }
+    const sec = (key, title, refs, add, empty) => `<div class="sh"><button class="shb" type="button" data-sec="${key}" aria-expanded="${!SIDE.shut[key]}" ${SIDE.rail ? `data-tip="${title}"` : ''}>${ICON.chevD}<span>${title}</span></button>${add ? `<button class="ib sm" type="button" data-sadd="${key}" data-tip="${add}">${ICON.plus}</button>` : ''}</div>
+      <div class="sec" ${SIDE.shut[key] ? 'hidden' : ''}>${refs.length ? refs.map(item).join('') : `<div class="empty">${empty}</div>`}</div>`
+    side.innerHTML = `<div class="stop"><button class="ib sm" type="button" data-rail data-tip="${SIDE.rail ? 'Widen the sidebar' : 'Narrow the sidebar'}">${ICON.sidebar}</button></div>` +
+      sec('pinned', 'Pinned', SIDE.pins, '', 'Pin artists, albums, playlists and radios from their menus.') +
+      sec('radios', 'Your radios', STATIONS.map((x) => 'station:' + x.id), 'New station', '') +
+      sec('playlists', 'Playlists', PLAYLISTS.map((x) => 'playlist:' + x.id), 'New playlist', '')
+    side.classList.toggle('paused', !playing)
+  }
+  $('side').addEventListener('click', (e) => {
+    if (e.target.closest('[data-playit]')) return playItem(e.target.closest('[data-playit]').dataset.playit)
+    if (e.target.closest('[data-rail]')) { SIDE.rail = !SIDE.rail; saveSide(); hideTip(); return renderSide() }
+    const sh = e.target.closest('[data-sec]'); if (sh) { const k = sh.dataset.sec; SIDE.shut[k] = !SIDE.shut[k]; saveSide(); return renderSide() }
+    const add = e.target.closest('[data-sadd]'); if (add) return add.dataset.sadd === 'radios' ? openStation(null) : toast('A new playlist (as the app makes them today)')
+    const it = e.target.closest('.si'); if (it) openItem(it.dataset.item)
+  })
+  // An item's own page (not in this mockup, except a station's editor).
+  function openItem(ref) {
+    const [k, id] = ref.split(':')
+    if (k === 'station') return openStation(id)
+    toast(`${refInfo(ref).name}: its page (not part of this mockup)`)
+  }
+  function openStation(id) { toast(id ? 'The station editor: coming in this part' : 'A new station: coming in this part') }
 
   // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
   const WIDGETS = {
