@@ -1183,7 +1183,7 @@ input, textarea { caret-color: var(--accent); }
   // ---------- the bar and the mini player: one element, moved with a bit of give ----------
   // The move goes a little way, meets a "wall" and pushes against it for a moment, then breaks
   // through: faster at first (the built-up push), easing back to its normal pace and to a stop.
-  const TUNE_DEFAULT = { pace: 500, wallAt: 0.22, held: 70, give: 0.03, burst: 3.1, burstFade: 0.68 }
+  const TUNE_DEFAULT = { pace: 700, wallAt: 0, held: 0, give: 0, burst: 1.7, burstFade: 0.4 } // (the settings chosen: no wall, a gentle burst)
   const TUNE = { ...TUNE_DEFAULT, ...JSON.parse(localStorage.getItem('play-mock-elastic') || '{}') }
   let CURVE = [] // how far along (0 to 1), one entry per millisecond
   function buildCurve() {
