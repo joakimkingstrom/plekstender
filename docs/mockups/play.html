@@ -74,7 +74,7 @@ body { display: flex; flex-direction: column; }
 .nav a { padding: 6px 10px; border-radius: 8px; color: var(--muted); text-decoration: none; font-weight: 500; }
 .nav a.on { color: var(--text); background: var(--surface-2); }
 .hdr .grow { flex: 1; }
-.search { width: 240px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; }
+.search { flex: none; width: 240px; padding: 7px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; }
 .switch { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; font-weight: 600; font-size: 13px; }
 .switch.to-play { background: var(--accent); color: var(--on-accent); }
 .switch.to-app { border: 1px solid var(--border); color: var(--muted); }
@@ -144,17 +144,29 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .vol { width: 80px; accent-color: var(--text); }
 
 .np.mini .parts { pointer-events: none; }
-/* the song's progress, along the top edge of the bar: it grows (upwards) under the pointer, with the times */
-.bprog { position: absolute; z-index: 3; left: 0; top: -7px; width: 100%; height: 14px; cursor: pointer; }
-.bprog .bline { position: absolute; left: 0; right: 0; top: 6px; height: 3px; background: color-mix(in srgb, var(--text) 14%, transparent); transition: top .15s var(--ease), height .15s var(--ease); }
-.bprog .bline i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
-.bprog .bline b { position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
-.bprog:not(.locked):hover .bline { top: 0; height: 9px; }
-.bprog:not(.locked):hover .bline b { opacity: 1; }
+/* the song's progress: one line that runs along the bar's top edge and, in the mini player, wraps round
+   the cover; between the two the script bends one into the other. Under the pointer it grows (upwards). */
+.npprog { position: absolute; z-index: 3; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.npprog path { fill: none; stroke-width: 3; stroke-linecap: butt; stroke-linejoin: round; transition: stroke-width .15s var(--ease), transform .15s var(--ease); }
+.npprog .tr { stroke: color-mix(in srgb, var(--text) 15%, transparent); transition: stroke-width .15s var(--ease), transform .15s var(--ease), opacity .15s; }
+.npprog.moving .tr { opacity: 0; } /* only the played part uncurls */
+.npprog .fl { stroke: var(--accent); }
+.np:not(.mini):is(:has(.bprog:not(.locked):hover), .scrub) .npprog path { stroke-width: 9; transform: translateY(-3px); }
+.bprog { position: absolute; z-index: 4; left: 0; top: -7px; width: 100%; height: 14px; cursor: pointer; touch-action: none; }
+.bprog b { position: absolute; top: 4.5px; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s, transform .1s; box-shadow: 0 1px 4px rgba(0,0,0,.4); cursor: grab; }
+.bprog:not(.locked):hover b, .np.scrub .bprog b { opacity: 1; }
+.np.scrub .bprog b { transform: translate(-50%, -50%) scale(1.2); cursor: grabbing; }
+.np.scrub, .np.scrub * { cursor: grabbing !important; }
 .bprog .bt { position: absolute; bottom: calc(100% + 6px); font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .bprog .bt.l { left: 8px; } .bprog .bt.r { right: 8px; } .bprog .bt.at { transform: translateX(-50%); color: var(--accent); }
-.bprog:hover .bt.l, .bprog:hover .bt.r, .bprog:not(.locked):hover .bt.at { opacity: 1; }
+.bprog:hover .bt.l, .bprog:hover .bt.r, .bprog:not(.locked):hover .bt.at, .np.scrub .bprog .bt { opacity: 1; }
 .bprog.locked { cursor: default; }
+/* stop: just right of the transport (so play stays in the middle); the bar slides away, and back */
+.ctl .btns { position: relative; }
+.ctl .stop { position: absolute; left: calc(100% + 10px); }
+.np.leaving { transform: translateY(calc(100% + 24px)); transition: transform .32s var(--ease); }
+.np.arrive { animation: nparrive .36s var(--ease); }
+@keyframes nparrive { from { transform: translateY(calc(100% + 24px)); } }
 .np .mini-ctl { position: absolute; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .15s; background: rgba(0,0,0,.4); }
 .np.mini:hover .mini-ctl { opacity: 1; pointer-events: auto; }
 .mini-ctl .pp { all: unset; cursor: pointer; width: 44%; aspect-ratio: 1; max-width: 56px; border-radius: 50%; background: rgba(255,255,255,.92); color: #111; display: grid; place-items: center; }
@@ -162,14 +174,13 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .mini-ctl .grow { all: unset; cursor: pointer; position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; color: #fff; background: rgba(0,0,0,.35); }
 .mini-ctl .grow .icon { width: 14px; height: 14px; }
 .np.mini.s .mini-ctl .grow { top: 3px; right: 3px; width: 18px; height: 18px; }
-.np .ring { position: absolute; padding: 3px; pointer-events: none; opacity: 0; background: conic-gradient(var(--accent) var(--p, 0%), color-mix(in srgb, var(--text) 16%, transparent) 0); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
 
 /* popovers: the queue, the signal path, MOAR!'s settings */
 .pop { position: absolute; z-index: 45; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.45); animation: pop .22s var(--ease); font-size: 13px; }
 @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 .pop h4, .qin h4 { margin: 0 0 10px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .queue { right: 14px; bottom: calc(var(--bar) + 10px); width: 360px; max-height: 60%; overflow: auto; padding: 12px; transform-origin: bottom right; }
-.queue h4 { margin: 0 2px 6px 6px; }
+.queue h4 { margin: -12px 2px 6px 6px; padding: 12px 0 6px; position: sticky; top: -12px; z-index: 1; background: var(--surface); }
 .qi { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; cursor: pointer; }
 .qi:hover { background: var(--surface-2); }
 .qi img { width: 36px; height: 36px; border-radius: 4px; }
@@ -183,8 +194,28 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .by { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
 .qside { flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; }
 .qside.on { width: 340px; border-left-color: var(--border); }
-.qin { width: 340px; height: 100%; overflow: auto; padding: 16px 12px calc(var(--bar) + 16px); }
-.qin h4 { margin: 0 2px 8px 6px; }
+.qin { position: relative; width: 340px; height: 100%; overflow: auto; padding: 16px 12px calc(var(--bar) + 16px); }
+.qin h4 { margin: -16px 2px 8px 6px; padding: 16px 0 8px; position: sticky; top: -16px; z-index: 1; background: var(--bg); }
+/* About and lyrics beside the page (in both modes): it closes after 30 seconds (the line along its top
+   runs down; the pointer on it holds it) unless it's pinned. A pinned queue sits to its left. */
+.iside { --ink: 244 242 236; --inv: #111; flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; color: rgb(var(--ink)); }
+:root[data-theme="light"] .iside { --ink: 28 28 32; --inv: #fff; }
+.iside.on { width: 380px; border-left-color: var(--border); }
+.iin { position: relative; width: 380px; height: 100%; display: flex; flex-direction: column; }
+.iin .tabs { padding: 14px 10px 6px 16px; align-items: center; }
+.iin .tabs .sp { flex: 1; }
+.iin .tabs .ib { width: 30px; height: 30px; color: rgb(var(--ink) / .6); }
+.iin .tabs .ib:hover { background: rgb(var(--ink) / .1); color: rgb(var(--ink)); }
+.iin .tabs .ib.on { color: var(--accent); }
+.iin .pbody { padding: 10px 22px calc(var(--bar) + 40px); }
+.iin .pbody h2 { font-size: 24px; }
+.iin .pbody p { font-size: 14px; }
+.iin .lyr p { font-size: 18px; }
+.iin .flag { bottom: var(--bar); height: 28%; opacity: .14; }
+.iin[data-tab="lyrics"] .flag { opacity: 0; }
+.iin .timer { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; animation: itimer 30s linear forwards !important; }
+.iside:hover .timer { animation-play-state: paused; }
+@keyframes itimer { to { transform: scaleX(0); } }
 .path { display: grid; grid-template-columns: 16px 1fr; gap: 4px 10px; }
 .pathpop { width: 330px; padding: 14px 16px; }
 .path .dot { width: 10px; height: 10px; border-radius: 50%; background: #3ccf91; margin-top: 5px; }
@@ -233,6 +264,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .flip .face.f img { width: 100%; height: 100%; display: block; }
 .flip .face.b { transform: rotateY(180deg); display: flex; flex-direction: column; font-size: calc(var(--s) * .0325); }
 .flip:not(.back) .face.b, .flip.back .face.f { pointer-events: none; }
+.flip.still { cursor: default; }
 /* the setting "turn the cover over" off: the track list fades in instead */
 .flip.fade .card { transform: none; }
 .flip.fade .face { transition: opacity .35s ease; }
@@ -276,6 +308,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .qlist .qmore { color: rgb(var(--ink) / .55); font-size: .85em; padding: .6em .5em 0; }
 .qlist li:not([data-i]) { cursor: default; }
 .qlist li .by { margin-left: 0; color: rgb(var(--ink) / .6); border-color: rgb(var(--ink) / .25); }
+.qlist li.past { opacity: .5; }
 .qlist li.now { background: rgb(var(--ink) / .1); } .qlist li.now b { color: var(--accent); }
 .qlist li.past { opacity: .5; }
 .eq { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; }
@@ -298,6 +331,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .lyrb { all: unset; cursor: pointer; display: grid; place-items: center; width: 26px; height: 21px; border-radius: 5px; border: 1px solid rgb(var(--ink) / .28); color: rgb(var(--ink) / .8); }
 .lyrb:hover { color: rgb(var(--ink)); background: rgb(var(--ink) / .1); }
 .lyrb .icon { width: 16px; height: 16px; }
+.side-info .rt .badge { height: 21px; display: inline-grid; place-items: center; padding-block: 0; }
+.track { touch-action: none; }
+.track::before { content: ''; position: absolute; inset: -8px 0; }
+.track.scrub i { background: var(--accent); } .track.scrub b { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
 .track.locked { cursor: default; pointer-events: none; }
 .track.locked b { display: none; }
 .full .prog { color: rgb(var(--ink) / .7); font-size: 12px; }
@@ -315,9 +352,9 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 :root[data-theme="light"] .panel { background: linear-gradient(to right, rgba(250,248,244,.66), rgba(250,248,244,.88)); }
 .full.paneled .panel { transform: none; }
 .tabs { position: relative; z-index: 1; flex: none; display: flex; gap: 4px; padding: 18px 34px 10px; }
-.tabs button { all: unset; cursor: pointer; padding: 7px 15px; border-radius: 999px; font-weight: 600; font-size: 13px; color: rgb(var(--ink) / .65); }
-.tabs button:hover { color: rgb(var(--ink)); background: rgb(var(--ink) / .08); }
-.tabs button[aria-selected="true"] { background: rgb(var(--ink)); color: var(--inv); }
+.tabs [role=tab] { all: unset; cursor: pointer; padding: 7px 15px; border-radius: 999px; font-weight: 600; font-size: 13px; color: rgb(var(--ink) / .65); }
+.tabs [role=tab]:hover { color: rgb(var(--ink)); background: rgb(var(--ink) / .08); }
+.tabs [role=tab][aria-selected="true"] { background: rgb(var(--ink)); color: var(--inv); }
 .pbody { position: relative; z-index: 1; flex: 1; overflow: auto; padding: 14px 34px 170px; -webkit-mask-image: linear-gradient(transparent, #000 22px); mask-image: linear-gradient(transparent, #000 22px); }
 .flag { position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 34%; background-size: cover; background-position: center 75%; opacity: .24; pointer-events: none; -webkit-mask-image: linear-gradient(to top, #000 10%, rgba(0,0,0,.4) 45%, transparent 85%); mask-image: linear-gradient(to top, #000 10%, rgba(0,0,0,.4) 45%, transparent 85%); transition: opacity .4s; }
 :root[data-theme="light"] .flag { opacity: .26; }
@@ -382,10 +419,11 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     <aside class="side" id="side"></aside>
     <main id="main"></main>
     <aside class="qside" id="qside" aria-label="Queue"><div class="qin" id="qin"></div></aside>
+    <aside class="iside" id="iside" aria-label="About and lyrics"><div class="iin" id="iin"><div class="timer" id="itimer"></div><div class="flag" id="iflag"></div><div class="tabs" id="itabs" role="tablist"></div><div class="pbody" id="ibody"></div></div></aside>
   </div>
 
   <div class="np" id="np" role="region" aria-label="Now playing">
-    <div class="ring" id="ring" aria-hidden="true"></div>
+    <svg class="npprog" id="npprog" aria-hidden="true"><path class="tr" id="ptr"/><path class="fl" id="pfl" pathLength="1"/></svg>
     <div class="npclip" id="npclip">
       <div class="npbg"></div>
       <div class="parts" id="parts">
@@ -397,10 +435,12 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
             <button class="ib big" id="pp" type="button"></button>
             <button class="ib" id="next" type="button" data-tip="Next"></button>
             <button class="ib" id="repeat" type="button"></button>
+            <button class="ib stop" id="stop" type="button" data-tip="Stop (the player goes)"></button>
           </div>
         </div>
         <div class="right" id="right">
           <button class="ib" id="djbtn" type="button" data-tip="DJ: Stretch"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></svg></button>
+          <button class="ib" id="ibtn" type="button"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M14 4v16M17 8.5h1M17 12h1"/><path d="M6.5 9h4M6.5 12.5h4M6.5 16h2.5"/></svg></button>
           <button class="ib" id="qbtn" type="button" data-pop="queue"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h13M3 12h13M3 18h9M17 15v6l5-3z"/></svg></button>
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted);margin-left:6px"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>
           <input class="vol" type="range" min="0" max="100" value="70" aria-label="Volume">
@@ -416,7 +456,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
         <button class="grow" id="minigrow" type="button" data-tip="Back to the bar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M21 3l-7 7"/></svg></button>
       </div>
     </div>
-    <div class="bprog" id="trk"><div class="bline"><i id="fill"></i><b id="knob"></b></div><span class="bt l" id="cur"></span><span class="bt r" id="dur"></span><span class="bt at" id="bat"></span></div>
+    <div class="bprog" id="trk"><b id="knob"></b><span class="bt l" id="cur"></span><span class="bt r" id="dur"></span><span class="bt at" id="bat"></span></div>
   </div>
 
   <div class="pop queue" id="queue" hidden></div>
@@ -451,6 +491,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     lyrLine: sv('<path d="M4 6h16M4 18h11"/><path d="M4 12h16" style="stroke:var(--accent);stroke-width:3"/>'),
     lyrWord: sv('<path d="M4 6h16M4 18h11M13 12h7"/><path d="M4 12h5" style="stroke:var(--accent);stroke-width:3"/>'),
     download: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
+    stop: sv('<rect x="5.5" y="5.5" width="13" height="13" rx="2"/>'),
     mic: sv('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3"/>'),
   }
   const EQ = '<span class="eq"><i></i><i></i><i></i></span>'
@@ -551,7 +592,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
 
   // ---------- state ----------
-  const S = { mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show' }
+  const S = { mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
@@ -586,6 +627,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     ['mode', 'Mode', () => [['app', 'Explore'], ['play', 'Play']]],
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
+    ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
     ['sidebar', 'Sidebar (Play)', () => [['on', 'On'], ['off', 'Off']]],
     ['theme', 'Theme', () => [['dark', 'Dark'], ['light', 'Light']]],
     ['tl', 'Track list', () => [['flip', 'Turns over'], ['fade', 'Fades in']]],
@@ -600,6 +642,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     if (k === 'from') { setFrom(v); return apply() }
     if (k === 'cover') return setCoverSide(v)
     if (k === 'mode') return switchMode(v)
+    if (k === 'info') return setInfo(v)
     S[k] = v; apply()
   }
   function switchMode(v) {
@@ -654,7 +697,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
          <h3>Recently played</h3><div class="row">${ALBUMS.slice(0, 8).map(tile).join('')}</div>
          <h3>Rediscover</h3><div class="row">${ALBUMS.slice(6).map(tile).join('')}</div>`
       : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(tile).join('')}</div>`
-    $('qside').classList.toggle('on', S.qpin)
+    $('qside').classList.toggle('on', S.qpin && S.np !== 'off')
   }
   $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (!b) return; playAlbum(ALBUMS[Number(b.dataset.play)]) })
   $('switch').onclick = () => set('mode', S.mode === 'play' ? 'app' : 'play')
@@ -692,12 +735,50 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     s.left = g.x + 'px'; s.bottom = g.b + 'px'; s.width = g.w + 'px'; s.height = g.h + 'px'; s.borderRadius = g.r + 'px'
     // The cover is always square: it grows and shrinks, never stretches.
     for (const el of [$('npcover'), $('minictl')]) { const c = el.style; c.left = g.cx + 'px'; c.top = g.cy + 'px'; c.width = c.height = g.cs + 'px'; c.borderRadius = g.cr + 'px' }
-    const ring = $('ring').style; ring.left = g.cx - 4 + 'px'; ring.top = g.cy - 4 + 'px'; ring.width = ring.height = g.cs + 8 + 'px'; ring.borderRadius = g.cr + 3 + 'px'; ring.opacity = Math.max(0, (g.mini - .85) / .15)
+    progPath(g)
     $('npcover').style.boxShadow = `0 2px 8px rgba(0,0,0,${.35 * (1 - g.mini)})`
     $('npclip').style.boxShadow = g.mini ? `0 ${14 * g.mini}px ${40 * g.mini}px rgba(0,0,0,${.5 * g.mini})` : ''
     const mini = g.mini > .98
     $('parts').style.width = $('app').clientWidth - 78 + 'px'; $('parts').style.visibility = mini ? 'hidden' : ''
-    $('trk').style.width = g.w + 'px'; $('trk').style.display = mini ? 'none' : ''
+    $('trk').style.width = g.w + 'px'; $('trk').style.display = g.mini > .02 ? 'none' : ''
+  }
+  // The progress line: in the mini player a ring round the cover, starting at its top-left corner (just
+  // after the bend) and going clockwise; in the bar a straight line along the top edge. Between the two
+  // the start only moves up a little, and the rest uncurls: every bend is eased straight together
+  // while the line grows to the bar's width.
+  const PN = 260
+  function ring(x0, y0, sz, r) {
+    const q = Math.PI / 2, st = sz - 2 * r, ar = q * r
+    const arc = (cx, cy, k) => (u) => [cx + r * Math.cos(q * (k - 1 + u)), cy + r * Math.sin(q * (k - 1 + u))]
+    const segs = [ // [length, the point at u (0 to 1) along it, the heading there]
+      [st, (u) => [x0 + r + st * u, y0], () => 0],
+      [ar, arc(x0 + sz - r, y0 + r, 0), (u) => q * u],
+      [st, (u) => [x0 + sz, y0 + r + st * u], () => q],
+      [ar, arc(x0 + sz - r, y0 + sz - r, 1), (u) => q * (1 + u)],
+      [st, (u) => [x0 + sz - r - st * u, y0 + sz], () => 2 * q],
+      [ar, arc(x0 + r, y0 + sz - r, 2), (u) => q * (2 + u)],
+      [st, (u) => [x0, y0 + sz - r - st * u], () => 3 * q],
+      [ar, arc(x0 + r, y0 + r, 3), (u) => q * (3 + u)],
+    ]
+    const L = 4 * (st + ar)
+    const at = (d) => { let i = 0; while (i < segs.length - 1 && d > segs[i][0]) { d -= segs[i][0]; i++ } const u = segs[i][0] > 0 ? Math.min(1, d / segs[i][0]) : 0; return [...segs[i][1](u), segs[i][2](u)] }
+    return { L, at }
+  }
+  function progPath(g) {
+    const m = g.mini, sz = g.cs + 5, R = ring(g.cx - 2.5, g.cy - 2.5, sz, Math.min(sz / 2, g.cr + 1.5))
+    const len = g.w + (R.L - g.w) * m, [rx, ry] = R.at(0)
+    // Walk the line, its heading the ring's eased by m; (fx, fy) walks the ring itself, and the
+    // difference (a pixel at most, from the steps) is taken out so it lands exactly on the ring.
+    let x = rx * m, y = .5 + (ry - .5) * m, fx = rx, fy = ry, d = ''
+    for (let k = 0; k <= PN; k++) {
+      const [ex, ey] = R.at((k / PN) * R.L)
+      d += (k ? 'L' : 'M') + (x + m * (ex - fx)).toFixed(1) + ' ' + (y + m * (ey - fy)).toFixed(1)
+      const th = R.at(((k + .5) / PN) * R.L)[2]
+      x += Math.cos(m * th) * len / PN; y += Math.sin(m * th) * len / PN
+      fx += Math.cos(th) * R.L / PN; fy += Math.sin(th) * R.L / PN
+    }
+    $('ptr').setAttribute('d', d); $('pfl').setAttribute('d', d)
+    $('npprog').classList.toggle('moving', m > 0 && m < 1)
   }
   let G = null, anim = 0, npAt = null, lastMove = ['bar', 'm']
   function moveTo(state, animate) {
@@ -715,6 +796,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   }
   function applyNp() {
     const np = $('np'), off = S.np === 'off'
+    if (np.hidden && !off) { np.classList.remove('arrive'); void np.offsetWidth; np.classList.add('arrive') }
     np.hidden = off
     if (off) { G = null; npAt = null; return }
     const mini = S.np in SIZES
@@ -726,10 +808,11 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     moveTo(S.np, npAt != null); npAt = S.np
   }
   window.addEventListener('resize', () => { if (!anim && S.np !== 'off') moveTo(S.np, false) })
+  $('np').addEventListener('animationend', (e) => { if (e.target === $('np')) $('np').classList.remove('arrive') })
 
   const moarHtml = () => `<span class="moarx"><button class="moarbtn" type="button">MOAR!</button><button class="moarcfg" type="button" data-pop="moarpop" data-tip="Change what MOAR! adds">${ICON.caret}</button></span>`
   $('right').insertAdjacentHTML('afterbegin', moarHtml())
-  $('shuffle').innerHTML = ICON.shuffle; $('prev').innerHTML = ICON.prev; $('next').innerHTML = ICON.next; $('repeat').innerHTML = ICON.repeat
+  $('shuffle').innerHTML = ICON.shuffle; $('prev').innerHTML = ICON.prev; $('next').innerHTML = ICON.next; $('repeat').innerHTML = ICON.repeat; $('stop').innerHTML = ICON.stop
 
   function renderNow() {
     const n = now()
@@ -741,15 +824,14 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     $('qbtn').classList.toggle('on', S.qpin)
     $('qbtn').dataset.tip = S.qpin ? 'Unpin the queue' : 'Queue (double-click to pin it to the side)'
     for (const b of document.querySelectorAll('.moarbtn')) b.dataset.tip = MOAR.mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
-    renderQueue()
+    renderQueue(); renderInfo()
     if (S.full) renderFull()
     tick()
   }
   function tick() {
     const n = now(), p = Math.min(1, t / n.len)
     $('cur').textContent = fmt(t); $('dur').textContent = fmt(n.len)
-    $('fill').style.width = p * 100 + '%'; $('knob').style.left = p * 100 + '%'
-    $('ring').style.setProperty('--p', p * 100 + '%')
+    $('knob').style.left = p * 100 + '%'; $('pfl').setAttribute('stroke-dasharray', `${p} 2`)
     const fp = $('ffill'); if (fp) { fp.style.width = p * 100 + '%'; $('fknob').style.left = p * 100 + '%'; $('fcur').textContent = fmt(t); $('fdur').textContent = fmt(n.len) }
     tickLyrics()
   }
@@ -769,9 +851,27 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     r.innerHTML = rep === 'one' ? ICON.repeat1 : ICON.repeat; r.classList.toggle('on', rep !== 'off')
     r.dataset.tip = rep === 'off' ? `Repeat ${what ?? 'this song'}` : rep === 'all' ? `Repeating ${what} (click: just this song)` : 'Repeating this song (click: stop)'
   }
-  $('trk').addEventListener('mousemove', (e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left; $('bat').textContent = fmt(Math.max(0, x / r.width) * now().len); $('bat').style.left = Math.max(70, Math.min(r.width - 70, x)) + 'px' })
-  const seek = (e) => { if (!canSkip()) return; const r = e.currentTarget.getBoundingClientRect(); t = Math.round(((e.clientX - r.left) / r.width) * now().len); tick() }
-  $('trk').onclick = seek
+  function batAt(e) { const r = $('trk').getBoundingClientRect(), x = Math.max(0, Math.min(r.width, e.clientX - r.left)); $('bat').textContent = fmt((x / r.width) * now().len); $('bat').style.left = Math.max(70, Math.min(r.width - 70, x)) + 'px' }
+  $('trk').addEventListener('mousemove', batAt)
+  // Seeking: press anywhere on the line (or grab its knob) and drag; the song follows, and plays on from where it's let go.
+  let scrubbing = false
+  function scrubber(el, mark) {
+    el.addEventListener('pointerdown', (e) => {
+      if (!canSkip() || e.button !== 0) return
+      e.preventDefault(); el.setPointerCapture(e.pointerId); scrubbing = true; mark().classList.add('scrub'); hideTip()
+      const go = (ev) => { const r = el.getBoundingClientRect(), f = Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)); t = Math.min(now().len - .5, Math.round(f * now().len * 4) / 4); if (el === $('trk')) batAt(ev); tick() }
+      const up = () => { scrubbing = false; mark().classList.remove('scrub'); el.removeEventListener('pointermove', go); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); resetLyr(); tick() }
+      go(e); el.addEventListener('pointermove', go); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up)
+    })
+  }
+  scrubber($('trk'), () => $('np'))
+  // Stop: the music stops and the bar slides away; playing something brings it back.
+  $('stop').onclick = () => {
+    playing = false; t = 0; hideTip()
+    for (const id of ['queue', 'path', 'moarpop']) $(id).hidden = true
+    const np = $('np'); np.classList.add('leaving')
+    setTimeout(() => { np.classList.remove('leaving'); S.np = 'off'; apply() }, 320)
+  }
   $('npcover').onclick = () => { if (S.np in SIZES) return; S.full = true; apply() }
   $('tomini').onclick = () => set('np', S.lastMini || 'm')
   $('minigrow').onclick = (e) => { e.stopPropagation(); S.lastMini = S.np; set('np', 'bar') }
@@ -867,14 +967,18 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     if (q.hidden) anchorQueue(); else q.hidden = true
   }
   function setPin(v) { S.qpin = v; $('queue').hidden = true; $('qside').classList.toggle('on', v); renderMock(); renderNow() }
-  // Like Plexamp: the next dozen or so; an album shows all of it (what's played faded).
+  // Like Plexamp: the next dozen or so, and what's played (faded, above it) to go back to; an album shows all of it.
   const AHEAD = 12
+  // A radio that can't be skipped keeps its order to itself: the next song shows once this one is
+  // halfway through (or at once, if you put it there with MOAR!).
+  const nextShown = () => S.from !== 'noskip' || t >= now().len / 2 || queue[at + 1]?.by === 'MOAR!'
   function queueRows() {
     if (S.from === 'album') return { rows: queue.map((_, i) => i), more: 0 }
-    const end = Math.min(queue.length, at + 1 + AHEAD)
-    return { rows: Array.from({ length: end - at }, (_, k) => at + k), more: queue.length - end }
+    if (S.from === 'noskip') return { rows: nextShown() && queue[at + 1] ? [at, at + 1] : [at], more: 0 }
+    const start = Math.max(0, at - AHEAD), end = Math.min(queue.length, at + 1 + AHEAD)
+    return { rows: Array.from({ length: end - start }, (_, k) => start + k), more: queue.length - end }
   }
-  const moreLine = (more) => S.from === 'radio' ? 'The DJ picks more as it goes' : S.from === 'noskip' ? 'It plays straight through: no skipping' : more ? `And ${more} more in ${sourceName()}` : ''
+  const moreLine = (more) => S.from === 'radio' ? 'The DJ picks more as it goes' : S.from === 'noskip' ? (nextShown() ? 'Up next, and no skipping: it plays straight through' : 'The next song shows halfway through this one') : more ? `And ${more} more in ${sourceName()}` : ''
   // A cover (not marked on an album's own list), then who added it, at the right.
   const pills = (q) => { const c = q.cover && S.from !== 'album'; return c || q.by ? `<span class="pills">${c ? '<span class="by">cover</span>' : ''}${q.by ? `<span class="by">${q.by}</span>` : ''}</span>` : '' }
   function queueHtml(pinned) {
@@ -883,9 +987,14 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
       rows.map((i) => { const q = queue[i]; return `<div class="qi ${i === at ? 'now' : ''} ${i < at ? 'past' : ''}" ${canSkip() ? `data-i="${i}"` : ''}><img src="${q.album.src}" alt=""><div><div class="t">${i === at ? EQ + ' ' : ''}${q.title}</div><div class="s">${q.album.artist}</div></div>${pills(q)}</div>` }).join('') +
       (note ? `<div class="qmore">${note}</div>` : '')
   }
+  // The list opens (and moves on) with the song playing near its top, what's played just above it.
+  let qShownAt = { queue: -1, qin: -1 }
   function renderQueue() {
-    if (!$('queue').hidden) { $('queue').innerHTML = queueHtml(false); $('queue').classList.toggle('paused', !playing) }
-    if (S.qpin) { $('qin').innerHTML = queueHtml(true); $('qin').classList.toggle('paused', !playing) }
+    for (const [id, show, pinned] of [['queue', !$('queue').hidden, false], ['qin', S.qpin, true]]) {
+      if (!show) { qShownAt[id] = -1; continue }
+      const box = $(id); box.innerHTML = queueHtml(pinned); box.classList.toggle('paused', !playing)
+      if (qShownAt[id] !== at) { qShownAt[id] = at; const cur = box.querySelector('.qi.now'); if (cur) box.scrollTop = cur.offsetTop - 96 }
+    }
   }
   for (const box of [$('queue'), $('qin')]) box.addEventListener('click', (e) => {
     const pin = e.target.closest('[data-pin]'); if (pin) return setPin(pin.dataset.pin === '1')
@@ -936,7 +1045,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     $('fswap').onclick = () => setCoverSide(S.cover === 'left' ? 'right' : 'left')
     $('ffs').onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => toast("The browser won't go full screen here")) }
     // A click on the cover turns it over; on its back a song plays it, and anywhere else turns it back.
-    $('flip').onclick = () => { if (S.side === 'front') setSide('back') }
+    $('flip').onclick = () => { if (S.side === 'front' && canSkip()) setSide('back') }
     $('fback').onclick = (e) => {
       e.stopPropagation()
       const li = e.target.closest('li'); if (!li) return setSide('front')
@@ -948,17 +1057,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     $('fnext').onclick = () => skip(1); $('fprev').onclick = prev
     $('fshuffle').onclick = toggleShuffle; $('frepeat').onclick = cycleRepeat
     $('fmeta').onclick = (e) => { if (e.target.closest('[data-lyr]')) setPanel('lyrics') }
-    $('ftrk').onclick = seek
+    scrubber($('ftrk'), () => $('ftrk'))
     $('edge').onclick = () => { if (suppressClick) return; setPanel(S.panel ? '' : lastTab) }
     $('panel').querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => setPanel(b.dataset.tab)))
-    $('pbody').addEventListener('click', (e) => {
-      const l = e.target.closest('.lyr p[data-t]'); if (l && canSkip()) { t = Number(l.dataset.t); lyricAt = -2; tick() }
-      if (e.target.closest('#getlyr') && !lyrSearching) {
-        // Look for lyrics (LRCLIB, say): found here, after a moment, line-synced; kept with the song.
-        const key = now().key; lyrSearching = key; tabKey = ''; updateFull()
-        setTimeout(() => { lyrSearching = null; LYR_FOUND.set(key, 'line'); tabKey = metaKey = ''; if (S.full) updateFull(); toast('Found lyrics, line-synced, on LRCLIB') }, 1400)
-      }
-    })
+    $('pbody').addEventListener('click', panelClick)
     for (const ev of ['wheel', 'touchmove']) $('pbody').addEventListener(ev, () => (userScrollAt = performance.now()), { passive: true })
     $('full').addEventListener('pointerdown', dragStart)
   }
@@ -983,15 +1085,17 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     $('fswap').dataset.tip = S.cover === 'left' ? 'Cover on the right' : 'Cover on the left'
     updateFsBtn()
     const flip = $('flip')
+    if (!canSkip()) S.side = 'front' // a radio that can't be skipped: no track list to turn over to
+    flip.classList.toggle('still', !canSkip())
     flip.classList.toggle('back', S.side === 'back'); flip.classList.toggle('fade', S.tl === 'fade')
-    flip.dataset.tip = S.side === 'back' ? '' : 'The track list'
+    flip.dataset.tip = S.side === 'back' || !canSkip() ? '' : 'The track list'
     const bk = [S.from, al.id, n.key, at, queue.length].join('|')
     if (bk !== backKey) { backKey = bk; renderBack() }
     const mk = n.key + lyricKind(n); if (mk !== metaKey) { metaKey = mk; $('fmeta').innerHTML = metaHtml(n) }
     $('fpp').innerHTML = playing ? ICON.pause : ICON.play; $('fpp').dataset.tip = playing ? 'Pause' : 'Play'
     controls('f'); $('ftrk').classList.toggle('locked', !canSkip())
     const nx = queue[at + 1]
-    $('fnextline').innerHTML = nx ? `Next: ${nx.album.artist} · <b>${nx.title}</b>${nx.by ? ` <span class="by">${nx.by}</span>` : ''}` : 'Nothing next'
+    $('fnextline').innerHTML = !nextShown() ? 'The next song shows halfway through this one' : nx ? `Next: ${nx.album.artist} · <b>${nx.title}</b>${nx.by ? ` <span class="by">${nx.by}</span>` : ''}` : 'Nothing next'
     const tab = S.panel || lastTab
     $('panel').dataset.tab = tab
     $('panel').querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)))
@@ -1029,20 +1133,21 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
       const mins = Math.round(queue.reduce((s, q) => s + q.len, 0) / 60), { rows, more } = queueRows(), note = moreLine(more)
       b.innerHTML = `<div class="blur" style="background-image:url(${al.src})"></div><div class="veil"></div>
         <h3>${sourceName()}</h3><div class="meta">${S.from === 'playlist' ? `${queue.length} songs · ${mins} min` : S.from === 'noskip' ? 'A radio · no skipping' : 'A radio'}</div>
-        <ol>${rows.map((i) => { const q = queue[i]; return `<li class="${i === at ? 'now' : ''}" ${canSkip() ? `data-i="${i}"` : ''}><img src="${q.album.src}" alt=""><span class="tt"><b>${i === at ? EQ + ' ' : ''}${q.title}</b><span>${q.album.artist}</span></span>${pills(q)}<span class="d">${fmt(q.len)}</span></li>` }).join('')}</ol>${note ? `<div class="qmore">${note}</div>` : ''}`
+        <ol>${rows.map((i) => { const q = queue[i]; return `<li class="${i === at ? 'now' : ''} ${i < at ? 'past' : ''}" ${canSkip() ? `data-i="${i}"` : ''}><img src="${q.album.src}" alt=""><span class="tt"><b>${i === at ? EQ + ' ' : ''}${q.title}</b><span>${q.album.artist}</span></span>${pills(q)}<span class="d">${fmt(q.len)}</span></li>` }).join('')}</ol>${note ? `<div class="qmore">${note}</div>` : ''}`
       const cur = b.querySelector('li.now'); if (cur) cur.parentElement.scrollTop = cur.offsetTop - cur.parentElement.offsetTop - 40
     }
   }
 
   // The side panel: About (the artist, the members, the album's review; the flag at the foot) and Lyrics.
-  function renderTab(tab) {
-    const n = now(), al = n.album, ai = ARTISTS.indexOf(al.artist), info = INFO[ai]
-    $('flag').style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(FLAGS[info.country])}")`
+  const flagCss = (n) => `url("data:image/svg+xml,${encodeURIComponent(FLAGS[INFO[ARTISTS.indexOf(n.album.artist)].country])}")`
+  function renderTab(tab) { $('flag').style.backgroundImage = flagCss(now()); $('pbody').innerHTML = panelHtml(tab, now()); $('pbody').scrollTop = 0 }
+  function panelHtml(tab, n) {
+    const al = n.album, ai = ARTISTS.indexOf(al.artist), info = INFO[ai]
     const sim = [ARTISTS[(ai + 2) % ARTISTS.length], ARTISTS[(ai + 4) % ARTISTS.length], ARTISTS[(ai + 5) % ARTISTS.length]]
     const BIO = `${al.artist} began in ${info.city}'s rehearsal rooms in ${info.formed}, recording on whatever tape machine they could borrow. Their records sit somewhere in ${info.genre}: long songs, field recordings of ferries and weather, and choruses that arrive late and stay. After a decade of small labels and smaller venues, ${al.title} found them a wider audience without changing how they sound.`
     const REVIEW = `${al.title} is the sound of a band taking its time. The opening tracks drift in like weather; the middle of the record tightens into some of their best songwriting, before a closing run that is all space and hiss. Not every experiment lands, but the ones that do make this the album to start with.`
     const initials = (s) => s.split(' ').map((w) => w[0]).join('').slice(0, 2)
-    $('pbody').innerHTML = tab === 'about'
+    return tab === 'about'
       ? `<div class="pic" style="background-image:url(${ALBUMS[(al.id + 5) % ALBUMS.length].src})"></div>
          <div class="kind">About the artist</div><h2>${al.artist}</h2>
          <p>${BIO}</p>
@@ -1056,32 +1161,76 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
          <h3>Similar</h3><div class="chips">${sim.map((s) => `<button class="chip" type="button">${s}</button>`).join('')}</div>
          <p class="src" style="margin-top:22px">The bio and members from Last.fm and MusicBrainz; the picture from fanart.tv.</p>`
       : lyricsHtml(n)
-    $('pbody').scrollTop = 0; lyricAt = -2
   }
   function lyricsHtml(n) {
     const kind = lyricKind(n), head = `<div class="kind">Lyrics</div><h2 style="font-size:24px">${n.title}</h2>`
     if (kind === 'instrumental') return head + '<div class="lyrnone"><p>An instrumental: no words to show.</p></div>'
     if (kind === 'none') return head + `<div class="lyrnone"><p>No lyrics for this song yet.</p>
-      <button class="getlyr" id="getlyr" type="button" aria-busy="${lyrSearching === n.key}">${lyrSearching === n.key ? 'Looking…' : `${ICON.download} Look for lyrics`}</button>
+      <button class="getlyr" type="button" aria-busy="${lyrSearching === n.key}">${lyrSearching === n.key ? 'Looking…' : `${ICON.download} Look for lyrics`}</button>
       <div class="src">Looks on LRCLIB (synced where it can be) and keeps what it finds with the song.</div></div>`
     const lines = lyricsOf(n)
     const how = { word: 'Word-synced', line: 'Line-synced', plain: 'Not synced' }[kind]
     const from = LYR_FOUND.has(n.key) ? 'from LRCLIB, just found' : 'from Plex'
     return head + `<div class="src">${how}, ${from}${n.cover ? ` · written by ${n.cover[0]}` : ''}${kind !== 'plain' && canSkip() ? ' · a line jumps there' : ''}</div>
-      <div class="lyr ${kind}" id="lyr">${lines.map((l, i) => kind === 'plain' ? `<p>${l.text}</p>` : `<p data-t="${l.t}">${kind === 'word' ? wordsOf(l, lines[i + 1]) : l.text}</p>`).join('')}</div>`
+      <div class="lyr ${kind}">${lines.map((l, i) => kind === 'plain' ? `<p>${l.text}</p>` : `<p data-t="${l.t}">${kind === 'word' ? wordsOf(l, lines[i + 1]) : l.text}</p>`).join('')}</div>`
   }
-  let lyricAt = -2, userScrollAt = 0
-  function tickLyrics() {
-    const box = $('lyr'); if (!box || box.classList.contains('plain')) return
-    const ps = box.children; let i = -1
-    for (let k = 0; k < ps.length; k++) if (Number(ps[k].dataset.t) <= t) i = k
-    if (box.classList.contains('word') && i >= 0) for (const w of ps[i].children) w.classList.toggle('sung', Number(w.dataset.t) <= t)
-    if (i === lyricAt) return
-    lyricAt = i
-    for (let k = 0; k < ps.length; k++) { ps[k].classList.toggle('on', k === i); ps[k].classList.toggle('done', k < i) }
-    if (i >= 0 && S.panel === 'lyrics' && performance.now() - userScrollAt > 2500) $('pbody').scrollTo({ top: ps[i].offsetTop - $('pbody').clientHeight * .4, behavior: 'smooth' })
+  let userScrollAt = 0
+  const resetLyr = () => document.querySelectorAll('.lyr').forEach((b) => delete b.dataset.at)
+  function tickLyrics() { // the lyrics in the view and beside the page
+    for (const [body, shown] of [[$('pbody'), S.full && S.panel === 'lyrics'], [$('ibody'), S.info !== 'off' && S.itab === 'lyrics']]) {
+      const box = body?.querySelector('.lyr'); if (!box || box.classList.contains('plain')) continue
+      const ps = box.children; let i = -1
+      for (let k = 0; k < ps.length; k++) if (Number(ps[k].dataset.t) <= t) i = k
+      if (box.classList.contains('word') && i >= 0) for (const w of ps[i].children) w.classList.toggle('sung', Number(w.dataset.t) <= t)
+      if (String(i) === box.dataset.at) continue
+      box.dataset.at = i
+      for (let k = 0; k < ps.length; k++) { ps[k].classList.toggle('on', k === i); ps[k].classList.toggle('done', k < i) }
+      if (i >= 0 && shown && performance.now() - userScrollAt > 2500) body.scrollTo({ top: ps[i].offsetTop - body.clientHeight * .4, behavior: 'smooth' })
+    }
   }
+  // A click in About or Lyrics (in the view, or beside the page): a line jumps there; Look for lyrics looks.
+  function panelClick(e) {
+    const l = e.target.closest('.lyr p[data-t]'); if (l && canSkip()) { t = Number(l.dataset.t); resetLyr(); tick() }
+    if (e.target.closest('.getlyr') && !lyrSearching) {
+      // Look for lyrics (LRCLIB, say): found here, after a moment, line-synced; kept with the song.
+      const key = now().key; lyrSearching = key; refreshPanels()
+      setTimeout(() => { lyrSearching = null; LYR_FOUND.set(key, 'line'); refreshPanels(); toast('Found lyrics, line-synced, on LRCLIB') }, 1400)
+    }
+  }
+  function refreshPanels() { tabKey = metaKey = infoKey = ''; if (S.full) updateFull(); renderInfo(); tick() }
 
+  // ---------- About and lyrics beside the page (both modes) ----------
+  // Opened from the bar; it closes itself after 30 seconds (held while the pointer is on it) unless
+  // it's pinned (its pin, or a double-click on the bar's button). A pinned queue sits to its left.
+  let infoKey = '', iOpenedAt = 0
+  function setInfo(v) { if (v === 'open') iOpenedAt = performance.now(); S.info = v; renderMock(); renderInfo(); tick() }
+  function renderInfo() {
+    const on = S.info !== 'off' && S.np !== 'off', b = $('ibtn')
+    $('iside').classList.toggle('on', on); b.classList.toggle('on', on)
+    b.dataset.tip = S.info === 'pin' ? 'Unpin About and lyrics' : on ? 'Close About and lyrics' : 'About and lyrics (double-click to pin it)'
+    $('itimer').hidden = S.info !== 'open'
+    if (!on) return
+    const n = now(), tab = S.itab, pin = S.info === 'pin'
+    $('iin').dataset.tab = tab
+    $('itabs').innerHTML = ['about', 'lyrics'].map((k) => `<button type="button" role="tab" data-itab="${k}" aria-selected="${k === tab}">${k === 'about' ? 'About' : 'Lyrics'}</button>`).join('') +
+      `<span class="sp"></span><button class="ib sm ${pin ? 'on' : ''}" type="button" data-ipin data-tip="${pin ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}">${pin ? ICON.unpin : ICON.pin}</button>` +
+      `<button class="ib sm" type="button" data-iclose data-tip="Close">${ICON.chevR}</button>`
+    const k = tab === 'about' ? `about|${n.album.artist}|${n.album.id}` : `lyrics|${n.key}|${lyricKind(n)}|${lyrSearching}`
+    if (k === infoKey) return
+    infoKey = k; $('iflag').style.backgroundImage = flagCss(n); $('ibody').innerHTML = panelHtml(tab, n); $('ibody').scrollTop = 0
+  }
+  $('ibtn').onclick = () => {
+    if (S.info === 'open' && performance.now() - iOpenedAt < 350) return setInfo('pin') // the second click of a double-click
+    setInfo(S.info === 'off' ? 'open' : 'off')
+  }
+  $('itimer').addEventListener('animationend', () => { if (S.info === 'open') setInfo('off') })
+  $('iin').addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-itab]'); if (tb) { S.itab = tb.dataset.itab; renderInfo(); return tick() }
+    if (e.target.closest('[data-ipin]')) return setInfo(S.info === 'pin' ? 'open' : 'pin')
+    if (e.target.closest('[data-iclose]')) return setInfo('off')
+    panelClick(e)
+  })
+  for (const ev of ['wheel', 'touchmove']) $('ibody').addEventListener(ev, () => (userScrollAt = performance.now()), { passive: true })
   // A swipe in from the right edge (one finger, or the mouse) opens the panel; on it, a swipe right closes it.
   let drag = null, suppressClick = false
   function dragStart(e) {
@@ -1115,17 +1264,15 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     setPanel(openNow ? lastTab : '')
   })
 
-  // The cover left or right: the cover and the words move round each other. Moving left, the cover
-  // passes in front (a little bigger, a little lower) and the words behind (smaller, higher);
-  // moving right, the other way round. Nothing fades.
+  // The cover left or right: the cover and the controls move round each other, the cover always in
+  // front (a little bigger, a little lower) and the controls behind (smaller, higher). Nothing fades.
   function setCoverSide(v) {
     if (!S.full || !$('flip')) { S.cover = v; renderMock(); return }
     const els = [$('flip'), $('finfo')], before = els.map((el) => el.getBoundingClientRect())
     S.cover = v; renderMock(); updateFull()
-    const coverFront = v === 'left'
     els.forEach((el, i) => {
       const a = before[i], b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top
-      const front = (i === 0) === coverFront
+      const front = i === 0
       el.style.zIndex = front ? 2 : 1
       el.animate([
         { transform: `translate(${dx}px, ${dy}px)` },
@@ -1141,6 +1288,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
       if (open) $(open).hidden = true
       else if (S.full && S.panel) setPanel('')
       else if (S.full) closeFull()
+      else if (S.info === 'open') setInfo('off')
     }
     if (e.key === ' ' && e.target === document.body) { e.preventDefault(); playing = !playing; renderNow() }
   })
@@ -1201,9 +1349,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 
   // ---------- the clock ----------
   setInterval(() => {
-    if (!playing) return
+    if (!playing || scrubbing) return
+    const shown = nextShown()
     t += 0.25
-    if (t < now().len) return tick()
+    if (t < now().len) { if (nextShown() !== shown) { renderQueue(); if (S.full) updateFull() } return tick() }
     t = 0
     if (rep !== 'one') { if (at + 1 < queue.length) at++; else if (rep === 'all') at = 0; else playing = false }
     renderNow()
