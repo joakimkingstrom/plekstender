@@ -2592,7 +2592,7 @@ input, textarea { caret-color: var(--accent); }
   ICON.turn = sv('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>')
   function sideList(side) { const songs = tapeSongs(), k = sideSplit(songs); return side === 'A' ? songs.slice(0, k).map((x, i) => [x, i]) : songs.slice(k).map((x, i) => [x, i + k]) }
   function tapeWhere() { let start = 0; for (const [x, i] of sideList(TP.side)) { if (TP.pos < start + x.len) return { i, x, t: TP.pos - start }; start += x.len } return null } // (null: past the last song: blank tape)
-  const WIND = 15 // fast forward and rewind: fifteen times as fast (a 45-minute side in three minutes)
+  const WIND = 20 // fast forward and rewind: twenty times as fast (a 45-minute side in two and a quarter minutes)
   function tapeClock() {
     const v = { play: 1, ff: WIND, rew: -WIND }[TP.mode]; if (!v) return
     TP.pos = Math.max(0, Math.min(SIDE_LEN, TP.pos + v * .25))
