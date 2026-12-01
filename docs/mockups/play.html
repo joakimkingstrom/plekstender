@@ -735,8 +735,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (state in SIZES) { const s = SIZES[state]; return { x: 16, b: 16, w: s, h: s, r: 12, cx: 0, cy: 0, cs: s, cr: 12, mini: 1 } }
     return { x: 0, b: 0, w: $('app').clientWidth, h: 76, r: 0, cx: 10, cy: 10, cs: 56, cr: 5, mini: 0 }
   }
-  // Only the shape changes: nothing fades. The bar's controls stay where they are and are cut off
-  // as it narrows (and uncovered as it widens); in the mini player the cover fills it all.
+  // Only the shape changes: nothing fades. The bar's controls move with its right edge: as it narrows
+  // they slide in behind the cover (and out again as it widens); in the mini player the cover fills it all.
   function paint(g) {
     const s = $('np').style
     s.left = g.x + 'px'; s.bottom = g.b + 'px'; s.width = g.w + 'px'; s.height = g.h + 'px'; s.borderRadius = g.r + 'px'
@@ -746,7 +746,9 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('npcover').style.boxShadow = `0 2px 8px rgba(0,0,0,${.35 * (1 - g.mini)})`
     $('npclip').style.boxShadow = g.mini ? `0 ${14 * g.mini}px ${40 * g.mini}px rgba(0,0,0,${.5 * g.mini})` : ''
     const mini = g.mini > .98
-    $('parts').style.width = $('app').clientWidth - 78 + 'px'; $('parts').style.visibility = mini ? 'hidden' : ''
+    const full = $('app').clientWidth
+    $('parts').style.width = full - 78 + 'px'; $('parts').style.visibility = mini ? 'hidden' : ''
+    $('parts').style.transform = g.w < full ? `translateX(${(g.w - full).toFixed(1)}px)` : ''
     $('trk').style.width = g.w + 'px'; $('trk').style.display = g.mini > .02 ? 'none' : ''
   }
   // The progress line: in the mini player a ring round the cover, starting at its top-left corner (just
