@@ -263,6 +263,42 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .stprev li { display: flex; gap: 8px; } .stprev li .icon { width: 16px; height: 16px; flex: none; margin-top: 1px; }
 .stprev .btn { width: 100%; justify-content: center; }
 
+/* ---------- part 2: Settings: App, Player, Common ---------- */
+.settings { max-width: 780px; }
+.stabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 22px; }
+.stabs button { all: unset; cursor: pointer; padding: 10px 14px; margin-bottom: -1px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; }
+.stabs button:hover { color: var(--text); }
+.stabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+.stabs .what { margin-left: auto; align-self: center; color: var(--muted); font-size: 12px; }
+.ssec { margin: 0 0 26px; }
+.ssec > h3 { margin: 0 0 8px !important; display: flex; align-items: center; gap: 8px; }
+.ssec .admin { font-family: var(--sans, inherit); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--accent); }
+.scard { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.srow { display: flex; align-items: center; gap: 20px; padding: 14px 16px; border-top: 1px solid var(--border); }
+.srow:first-child { border-top: 0; }
+.srow > div:first-child { flex: 1; min-width: 0; }
+.srow b { display: block; font-weight: 500; }
+.srow .fine { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
+.srow .ctl { flex: none; display: flex; align-items: center; gap: 10px; }
+.srow select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.srow input[type=range] { width: 170px; accent-color: var(--accent); }
+.srow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+.srow.off > div:first-child, .srow.off .ctl { opacity: .45; pointer-events: none; }
+.srow .tg { padding: 0; }
+.taps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px; }
+.taps label { display: block; cursor: pointer; padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
+.taps label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.taps input { accent-color: var(--accent); margin: 0 6px 0 0; }
+.taps b { font-weight: 600; } .taps p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.note2 { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
+.note2.warn { color: #e9b65b; }
+.links2 { width: 100%; border-collapse: collapse; font-size: 13px; }
+.links2 td { padding: 9px 16px; border-top: 1px solid var(--border); }
+.links2 td:last-child { text-align: right; }
+.links2 .s { color: var(--muted); font-size: 12px; }
+.lnk2 { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.avatar { cursor: pointer; }
+
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
 .np .npclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
@@ -583,7 +619,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     <div class="grow"></div>
     <div class="search" id="search">Search</div>
     <button class="switch" id="switch" type="button"></button>
-    <div class="avatar" aria-label="Your profile"></div>
+    <div class="avatar" id="avatar" role="button" tabindex="0" aria-label="Settings" data-tip="Settings"></div>
   </header>
   <div class="body">
     <aside class="side" id="side"></aside>
@@ -764,7 +800,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
 
   // ---------- state ----------
-  const S = { links: 'on', tap: 'one', page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
+  const S = { stab: 'player', addr: 'https', links: 'on', tap: 'one', page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
@@ -812,6 +848,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
     ['tap', 'Tapping', () => [['one', '1-tap'], ['two', '2-tap']]],
+    ['addr', 'App address', () => [['https', 'https'], ['http', 'http']]],
     ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
     ['sidebar', 'Sidebar (Play)', () => [['on', 'On'], ['off', 'Off']]],
     ['theme', 'Theme', () => [['dark', 'Dark'], ['light', 'Light']]],
@@ -861,13 +898,13 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     const play = S.mode === 'play', other = 'Explore'
     $('nav').innerHTML = play
       ? PAGES.map(([k, n]) => `<a href="#" data-page="${k}" class="${S.page === k || (S.page === 'station' && k === 'radios') ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
-      : ['Home', 'Library', 'History', 'Gigs', 'Settings'].map((n, i) => `<a href="#" class="${i === 1 ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
+      : [['home', 'Home'], ['albums', 'Library'], ['history', 'History'], ['gigs', 'Gigs'], ['settings', 'Settings']].map(([k, n]) => `<a href="#" data-page="${k === 'settings' ? 'settings' : 'home'}" class="${(S.page === 'settings' ? k === 'settings' : k === 'albums') ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
     $('switch').className = 'switch ' + (play ? 'to-app' : 'to-play')
     $('switch').innerHTML = play ? `← ${other}` : `${ICON.play.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')} Play`
     $('switch').dataset.tip = play ? `Back to ${other}` : 'Play: the player'
     $('side').hidden = !(play && S.sidebar === 'on')
     renderSide(); $('app').classList.toggle('tap2', S.tap === 'two')
-    $('main').innerHTML = play ? renderPage()
+    $('main').innerHTML = play || S.page === 'settings' ? renderPage()
       : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(albumTile).join('')}</div>`
     $('qside').classList.toggle('on', qSide())
   }
@@ -1941,6 +1978,83 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   })
   function addOut(k, v) { if (!draft.out[k].includes(v)) draft.out[k].push(v); rerenderEditor('out-' + k) }
 
+  // ---------- Settings: one page, three tabs (App: today's; Player; Common: what both use) ----------
+  const SET = { quality: 'orig', fades: true, fadeLen: 15, skipFade: true, ends: 'more', wander: 3, mini: 'm', themeMode: 'dark', fromCover: false, lang: 'en', expiry: 'never', bw: '2gb', rate: '60' }
+  $('avatar').onclick = () => openSettings()
+  function openSettings(tab) { S.stab = tab || (S.mode === 'play' ? 'player' : 'app'); S.page = 'settings'; closeMenu(); apply(); $('main').scrollTop = 0 }
+  function settingsHtml() {
+    const tab = S.stab, row = (name, fine, ctl, off) => `<div class="srow ${off ? 'off' : ''}"><div><b>${name}</b>${fine ? `<span class="fine">${fine}</span>` : ''}</div><div class="ctl">${ctl}</div></div>`
+    const sel = (k, opts) => `<select data-setk="${k}" aria-label="${k}">${opts.map(([v, l]) => `<option value="${v}" ${String(getSet(k)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+    const seg = (k, opts) => `<div class="segc" data-setseg="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(getSet(k)) === v}">${l}</button>`).join('')}</div>`
+    const tog = (k, label) => `<label class="tg"><input type="checkbox" data-setk="${k}" aria-label="${label}" ${getSet(k) ? 'checked' : ''}></label>`
+    const sec = (title, body, admin) => `<section class="ssec"><h3>${title}${admin ? '<span class="admin">Admin</span>' : ''}</h3><div class="scard">${body}</div></section>`
+    const tabs = `<div class="stabs" role="tablist">${[['app', 'App'], ['player', 'Player'], ['common', 'Common']].map(([k, n]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${tab === k}">${n}</button>`).join('')}<span class="what">${{ app: 'Explore: the app as it is today', player: 'Play: the player', common: 'What both use' }[tab]}</span></div>`
+    let body = ''
+    if (tab === 'app') body = sec('The app', `<p class="note2" style="border:0">Everything on today's Settings page stays here as it is (the home's sections, gigs, history, imports, accounts and the rest); only the player's settings move to their own tab, and what both use to Common.</p>`)
+    if (tab === 'player') body =
+      sec('Playing', row('Quality', 'Plex changes the file only when it has to: for a lower quality, or when the browser can’t play it (ALAC, DSD, WavPack and APE).', sel('quality', [['orig', 'Original'], ['2m', '2 Mbps'], ['1m', '1 Mbps'], ['320', '320 kbps'], ['192', '192 kbps'], ['128', '128 kbps']])) +
+        row('Sweet fades', 'Songs fade into each other, by how loud each one gets.', tog('fades', 'Sweet fades')) +
+        row('Fade length', '', `<input type="range" min="5" max="30" value="${SET.fadeLen}" data-setk="fadeLen" aria-label="Fade length"><output>${SET.fadeLen} s</output>`, !SET.fades) +
+        row('Fade when you skip', 'No sudden cut when you skip or pick another song.', tog('skipFade', 'Fade when you skip')) +
+        row('When the queue ends', '', seg('ends', [['stop', 'Stop'], ['more', 'Keep playing similar music']]))) +
+      sec('Radios and MOAR!', row('How far radios wander', 'From songs close to where it started, to further and further away.', `<input type="range" min="1" max="5" value="${SET.wander}" data-setk="wander" aria-label="How far radios wander"><output>${['', 'Close', 'Near', 'Middle', 'Far', 'Anywhere'][SET.wander]}</output>`) +
+        row('MOAR! adds', '', seg('moar', [['artist', 'More by the artist'], ['alike', 'Something that sounds like it']]))) +
+      sec('Tapping a cover', `<div class="taps">${[['one', '1-tap', 'A cover’s play button plays it; its … opens the menu.'], ['two', '2-tap', 'A tap opens the menu (play, play next, radio…); the choice is the second tap. No … buttons.']].map(([v, n, a]) => `<label><input type="radio" name="tap" data-setk="tap" value="${v}" ${S.tap === v ? 'checked' : ''}><b>${n}</b><p>${a}</p></label>`).join('')}</div>`) +
+      sec('Layout', row('Sidebar', 'Pinned things, your radios and playlists, beside the page.', tog('sidebar', 'Sidebar')) +
+        row('The cover in now playing', '', seg('cover', [['left', 'On the left'], ['right', 'On the right']])) +
+        row('The track list', 'A click on the big cover shows it.', seg('tl', [['flip', 'Turns the cover over'], ['fade', 'Fades in']])) +
+        row('The mini player', 'Its size, when you make the bar small.', seg('mini', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])))
+    if (tab === 'common') {
+      const http = S.addr === 'http', addr = http ? 'http://192.168.1.20:8080' : 'https://music.tail1234.ts.net'
+      body =
+        sec('Appearance', row('Theme', '', seg('themeMode', [['system', 'As the system'], ['light', 'Light'], ['dark', 'Dark']])) +
+          row('Colours from what’s playing', 'The whole app takes its colours from the cover that’s playing, changing slowly from song to song.', tog('fromCover', 'Colours from what’s playing'))) +
+        sec('Language', row('Language', '', sel('lang', [['en', 'English'], ['sv', 'Svenska'], ['nb', 'Norsk'], ['de', 'Deutsch']]))) +
+        sec('Plex', row('Home server', 'Connected · 8,412 albums · 96,240 songs', '<button class="btn" type="button" data-toast="The server settings, as today">Change</button>')) +
+        sec('Sharing', row('Public links', 'Links to an album, a song, a mix tape or a CD that anyone can open and listen to (not download), without logging in.', tog('links', 'Public links'), http) +
+          (http ? `<p class="note2 warn">The app's address is ${addr}: public links need https. Give the app an https address (its URL, or the Tailscale one) and they can be turned on.</p>`
+            : (S.links === 'on' ? row('Links last', 'What a new link offers first; whoever makes one can change it.', sel('expiry', [['never', 'Until they’re revoked'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']])) +
+              row('Bandwidth', 'For each link.', sel('bw', [['none', 'No limit'], ['2gb', '2 GB a day'], ['500mb', '500 MB a day']])) +
+              row('Plays', 'For each link, so one can’t be hammered.', sel('rate', [['none', 'No limit'], ['60', '60 an hour'], ['20', '20 an hour']])) +
+              `<table class="links2"><tbody>${[['Harbour Lights', 'An album · Sam · 14 plays', 'Until revoked'], ['For Ana', 'A mix tape · Sam · 3 plays', 'Until Dec 24'], ['Shore Lights', 'A song · Kim · 41 plays', 'Until Dec 8']].map(([n, w, x]) => `<tr><td><b>${n}</b><div class="s">${w}</div></td><td class="s">${x}</td><td><button class="lnk2" type="button" data-toast="Revoked: the link stops working">Revoke</button></td></tr>`).join('')}</tbody></table>` : '') +
+              `<p class="note2">The links are made from ${addr}. People outside your network can only open them if that address reaches the app from outside (a public hostname, or Tailscale Funnel). What a link plays is copyrighted music: share with care.</p>`), true)
+    }
+    return `<div class="settings"><div class="pagehead"><h2>Settings</h2></div>${tabs}${body}</div>`
+  }
+  function getSet(k) {
+    if (k === 'tap' || k === 'cover' || k === 'tl') return S[k]
+    if (k === 'sidebar') return S.sidebar === 'on'
+    if (k === 'links') return S.links === 'on' && S.addr === 'https'
+    if (k === 'moar') return MOAR.mode
+    return SET[k]
+  }
+  function putSet(k, v) {
+    if (k === 'tap' || k === 'tl') S[k] = v
+    else if (k === 'cover') return setCoverSide(v), rerenderSettings()
+    else if (k === 'sidebar') S.sidebar = v ? 'on' : 'off'
+    else if (k === 'links') S.links = v ? 'on' : 'off'
+    else if (k === 'moar') { MOAR.mode = v }
+    else if (k === 'mini') { SET.mini = v; S.lastMini = v }
+    else if (k === 'themeMode') { SET.themeMode = v; S.theme = v === 'system' ? (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark') : v }
+    else SET[k] = v
+    apply()
+  }
+  function rerenderSettings() { if (S.page === 'settings') { const top = $('main').scrollTop; $('main').innerHTML = settingsHtml(); $('main').scrollTop = top } }
+  $('main').addEventListener('click', (e) => {
+    if (S.page !== 'settings') return
+    const tb = e.target.closest('[data-stab]'); if (tb) { S.stab = tb.dataset.stab; return rerenderSettings() }
+    const sg = e.target.closest('[data-setseg] button'); if (sg) return putSet(sg.parentElement.dataset.setseg, sg.dataset.v)
+    const tt = e.target.closest('[data-toast]'); if (tt) toast(tt.dataset.toast)
+  })
+  $('main').addEventListener('change', (e) => {
+    const k = e.target.dataset?.setk; if (!k || S.page !== 'settings') return
+    putSet(k, e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'range' ? +e.target.value : e.target.value)
+  })
+  $('main').addEventListener('input', (e) => {
+    const k = e.target.dataset?.setk; if (!k || e.target.type !== 'range') return
+    SET[k] = +e.target.value; e.target.nextElementSibling.textContent = k === 'fadeLen' ? `${SET[k]} s` : ['', 'Close', 'Near', 'Middle', 'Far', 'Anywhere'][SET[k]]
+  })
+
   // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
   const WIDGETS = {
     recent: { name: 'Recently played', about: 'Albums, mixes and radios you played lately', html: () => `<div class="row">${[0, 9, 4, 1, 7, 3, 12, 5].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
@@ -1961,6 +2075,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (S.page === 'home') return homeHtml()
     if (S.page === 'radios') return radiosHtml()
     if (S.page === 'station') return draft ? stationHtml() : radiosHtml()
+    if (S.page === 'settings') return settingsHtml()
     const name = PAGES.find(([k]) => k === S.page)?.[1] ?? S.page
     return `<h2>${name}</h2><p class="hint">Not part of this mockup${S.page === 'albums' ? ': in Play, Albums is the Stage and the crate (the album browser mockup)' : ''}.</p>`
   }
