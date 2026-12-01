@@ -443,7 +443,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
             <button class="ib big" id="pp" type="button"></button>
             <button class="ib" id="next" type="button" data-tip="Next"></button>
             <button class="ib" id="repeat" type="button"></button>
-            <button class="ib stop" id="stop" type="button" data-tip="Stop (the player goes)"></button>
+            <button class="ib stop" id="stop" type="button" data-tip="Stop and close the player"></button>
           </div>
         </div>
         <div class="right" id="right">
@@ -499,7 +499,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     lyrLine: sv('<path d="M4 6h16M4 18h11"/><path d="M4 12h16" style="stroke:var(--accent);stroke-width:3"/>'),
     lyrWord: sv('<path d="M4 6h16M4 18h11M13 12h7"/><path d="M4 12h5" style="stroke:var(--accent);stroke-width:3"/>'),
     download: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
-    stop: sv('<rect x="5.5" y="5.5" width="13" height="13" rx="2"/>'),
+    stop: '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
     mic: sv('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3"/>'),
   }
   const EQ = '<span class="eq"><i></i><i></i><i></i></span>'
