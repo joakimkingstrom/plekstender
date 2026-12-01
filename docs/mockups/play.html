@@ -21,7 +21,7 @@
 -->
 <title>Play mode mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Caveat:wght@500;700&family=Permanent+Marker&family=Homemade+Apple&family=Indie+Flower&family=Shadows+Into+Light&family=Reenie+Beanie&display=swap">
 <style>
 :root {
   --bg: #17181c; --surface: #1f2025; --surface-2: #292a30; --border: #34353c;
@@ -481,6 +481,19 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .tpub .deck .ib.big { width: 54px; height: 54px; background: #f1efe9; color: #111; }
 .tpub .nowl { font-size: 13px; color: rgba(241,239,233,.75); } .tpub .nowl b { color: #fff; }
 .tpub .tline { width: 300px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; } .tpub .tline i { display: block; height: 100%; background: #f1efe9; width: 0; }
+/* the note beside it: a piece of paper on the table, in handwriting (the page makes room for it on the right) */
+.tnote { box-sizing: border-box; width: 250px; padding: 22px 22px 26px; background: #fbf8f1; background-image: linear-gradient(transparent 0 calc(100% - 1px), rgba(0,0,0,.04) 0); line-height: 1.25; white-space: pre-wrap; overflow-wrap: break-word; box-shadow: 0 1px 0 rgba(0,0,0,.08), 0 18px 40px rgba(0,0,0,.45); clip-path: polygon(0 1%, 22% 0, 48% 1.2%, 73% .2%, 100% 1%, 99.4% 100%, 70% 99%, 41% 100%, 15% 99.2%, 0 100%); }
+.tpub .tnote { position: absolute; z-index: 5; right: 64px; top: 50%; transform: translateY(-58%) rotate(3deg); animation: tnote .9s cubic-bezier(.2, .8, .2, 1) .25s both; }
+@keyframes tnote { from { opacity: 0; transform: translateY(-50%) rotate(8deg) translateX(30px); } }
+.tpub.hasnote .tstage { right: 330px; }
+.tpub.hasnote .tstage > .case { scale: .84; }
+.tprev .tnote.mini { width: 220px; padding: 16px 18px 20px; transform: rotate(-2deg) scale(.86); transform-origin: top center; margin-top: -8px; }
+.hands { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.hands button { all: unset; cursor: pointer; text-align: center; padding: 8px 6px; border-radius: 10px; background: #fbf8f1; box-shadow: inset 0 0 0 1px var(--border); white-space: nowrap; overflow: hidden; line-height: 1.3; }
+.hands button[aria-checked="true"] { box-shadow: 0 0 0 2px var(--accent); }
+.hands button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ed textarea { box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; resize: vertical; }
+.ed textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
 .tpub .pfoot { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 12px; color: rgba(241,239,233,.5); }
 .tmaker .ed { grid-template-columns: minmax(0, 600px) 360px; }
 .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -2419,7 +2432,9 @@ input, textarea { caret-color: var(--accent); }
   const DISCS = { silver: '#d4d8dd', gold: '#d9bf74', white: '#eeede8' }
   const PAPERS = { white: '#f6f4ee', cream: '#efe3c6', kraft: '#c9a878', blue: '#dbe6ee' }
   const INKS = { black: '#22222a', blue: '#1f3a93', red: '#b3261e', green: '#1e6b45' }
-  const TAPE = { kind: 'tape', list: 'p3', title: 'For Ana', note: 'winter 2026 · love, Sam', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', pic: 7, tracks: [] }
+  // The note beside it (not on the case): in handwriting, one of these.
+  const HANDS = { caveat: ['Caveat', 'Caveat', 27, 600], marker: ['Permanent Marker', 'Marker', 20, 400], apple: ['Homemade Apple', 'Homemade Apple', 17, 400], indie: ['Indie Flower', 'Indie Flower', 22, 400], shadows: ['Shadows Into Light', 'Shadows Into Light', 24, 400], reenie: ['Reenie Beanie', 'Reenie Beanie', 30, 400] }
+  const TAPE = { msg: 'Ana, these are the songs from the drive up the coast. Side B is for when it rains.\n\nx Sam', font: 'shadows', kind: 'tape', list: 'p3', title: 'For Ana', note: 'winter 2026 · love, Sam', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', pic: 7, tracks: [] }
   // What fits: a 90-minute cassette (45 minutes a side), or a 74-minute CD-R.
   const CAP = { tape: 90 * 60, cd: 74 * 60 }
   const plSongs = (pl) => mixQueue(pl.seed, Math.min(pl.count, 40), '')
@@ -2459,6 +2474,11 @@ input, textarea { caret-color: var(--accent); }
       <path d="M86 254 L106 204 H294 L314 254" fill="${edge}" opacity=".55"/><circle cx="140" cy="230" r="6" fill="#2a2420"/><circle cx="260" cy="230" r="6" fill="#2a2420"/><rect x="188" y="222" width="24" height="14" rx="2" fill="#2a2420"/>
     </svg>`
   }
+  function noteHtml(T, cls = '') {
+    if (!T.msg.trim()) return ''
+    const [fam, , size, wt] = HANDS[T.font] ?? HANDS.caveat
+    return `<div class="tnote ${cls}" style="font-family:'${fam}', cursive;font-size:${size}px;font-weight:${wt};color:${INKS[T.ink]}">${esc(T.msg)}</div>`
+  }
   function caseHtml(T, open, where = 'page') {
     const tape = T.kind === 'tape', songs = tapeSongs(), split = tape ? sideSplit(songs) : songs.length
     const short = !tape && songs.length > 11 // (two columns on a CD's card: just the songs' names)
@@ -2473,15 +2493,17 @@ input, textarea { caret-color: var(--accent); }
       ? `<div>${head('Side A')}<ol>${songs.slice(0, half).map(li).join('')}</ol></div><div>${head('Side B')}<ol style="counter-reset:n ${half}">${songs.slice(half).map((x, k) => li(x, k + half)).join('')}</ol></div>`
       : `<ol>${songs.map(li).join('')}</ol>`) + '</div>'
     const front = `<div class="jfront">${T.pic != null ? `<img src="${artFor(T.pic, '', '')}" alt="">` : ''}<div class="words"><div class="ttl hand">${esc(T.title)}</div><div class="note hand">${esc(T.note)}</div></div></div>`
-    if (tape) { // (see the 3D case's CSS: the base's pocket, the cassette as a block, the lid on its pins)
-      const pocket = `<div class="pk"><div class="floor"></div><div class="jlist">${list}</div><i class="spd" style="left:145px;top:170px"></i><i class="spd" style="left:145px;top:270px"></i>
-        <div class="pw t"></div><div class="pw b"></div><div class="pw l"></div><div class="pw r"></div><div class="flap t"></div><div class="flap b"></div></div>`
+    if (tape) { // (see the 3D case's CSS: the base, an open box with the spindles; the lid with the card, the ledge and the tape)
+      const spd = (x, y) => `<span class="spd" style="left:${x}px;top:${y}px"><i></i><i></i><i></i><i></i></span>`
+      const base = `<div class="pk"><div class="floor"></div>${spd(145, 170)}${spd(145, 270)}<div class="pw t"></div><div class="pw b"></div><div class="pw l"></div><div class="pw r"></div></div>`
       const cass = `<div class="c3"><div class="csh"></div><div class="c3flip"><div class="ca">${cassetteSvg(T, where, 'A')}</div><div class="cb">${cassetteSvg(T, where, 'B')}</div>
         <div class="ce t"></div><div class="ce b"></div><div class="ce l"></div><div class="ce r"></div></div></div>`
-      const lid = `<div class="lid3"><div class="lo">${front}</div><div class="li"><i></i><i></i></div><div class="le t"></div><div class="le b"></div><div class="le r"></div><div class="spine3"><b class="hand">${esc(T.title)}</b></div></div>`
+      const lid = `<div class="lid3"><div class="lo">${front}</div><div class="li"></div><div class="jlist">${list}</div>${cass}<div class="lwall"></div><div class="ledge"></div>
+        <div class="le t"></div><div class="le b"></div><div class="le r"></div><div class="spine3"><b class="hand">${esc(T.title)}</b></div></div>`
       return `<div class="case tape ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]};--cedge:${SHELLS[T.shell][0]}" role="button" tabindex="0" aria-label="The mix tape: open it">
-        <div class="tshadow"></div>${pocket}${cass}<i class="pin t"></i><i class="pin b"></i>${lid}</div>`
+        <div class="tshadow"></div>${base}<i class="pin t"></i><i class="pin b"></i>${lid}</div>`
     }
+
     const inside = `<i class="notch"></i><i class="notch"></i><div class="discwrap"><div class="disc"><div class="dw"><b>${esc(T.title)}</b><span>${esc(T.note)}</span></div></div><div class="dsheen"></div></div>`
     return `<div class="case ${tape ? 'tape' : 'cd'} ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]};--dtop:${DISCS[T.disc]}" role="button" tabindex="0" aria-label="${tape ? 'The mix tape' : 'The CD'}: open it">
       <div class="tray">${inside}</div><div class="lid"><div class="fr">${front}</div><div class="bk"><div class="jlist">${list}</div></div></div></div>`
@@ -2496,10 +2518,11 @@ input, textarea { caret-color: var(--accent); }
     box.hidden = !on; if (!on) { tapeKey = ''; return }
     $('app').classList.add('public')
     const tape = S.view === 'tape', key = S.view + JSON.stringify(TAPE)
+    box.classList.toggle('hasnote', !!TAPE.msg.trim())
     if (tapeKey !== key) {
       tapeKey = key
       box.innerHTML = `<header class="ptop"><div class="logo"><i></i>Plekstender</div><span>Sam ${tape ? 'made you a mix tape' : 'burned you a CD'}</span></header>
-        <div class="tstage">${caseHtml(TAPE, tapeOpen)}</div>
+        <div class="tstage">${caseHtml(TAPE, tapeOpen)}</div>${noteHtml(TAPE)}
         <div class="tctl" id="tctl"></div>
         <div class="pfoot">Listen only: there's nothing to download · the link works until <b>Dec 24</b> · made with Plekstender</div>`
       const cs = box.querySelector('.case') // (the maker's preview has one too: always look inside this page)
@@ -2523,7 +2546,7 @@ input, textarea { caret-color: var(--accent); }
     cs.classList.add('open')
     if (S.view === 'cd') { setTimeout(() => { playing = true; renderNow() }, 1000); return renderTapeCtl() }
     const r = Math.random
-    cs.style.setProperty('--sx', `${345 + r() * 40}px`); cs.style.setProperty('--sy', `${-50 + r() * 90}px`); cs.style.setProperty('--sr', `${(4 + r() * 9) * (r() < .5 ? -1 : 1)}deg`)
+    cs.style.setProperty('--sx', `${440 + r() * 40}px`); cs.style.setProperty('--sy', `${-40 + r() * 80}px`); cs.style.setProperty('--sr', `${-90 + (4 + r() * 9) * (r() < .5 ? -1 : 1)}deg`) // (in the open lid's terms: its x runs leftwards)
     setTimeout(() => cs.classList.add('out'), 1150) // once it's open, the tape slides out
     setTimeout(() => { TP.ready = true; TP.side = 'A'; TP.pos = 0; setTapeMode('play') }, 2250)
     renderTapeCtl()
@@ -2626,6 +2649,10 @@ input, textarea { caret-color: var(--accent); }
   function thud(a, t0, from, to, gain, dur) { const o = a.createOscillator(); o.frequency.setValueAtTime(from, t0); o.frequency.exponentialRampToValueAtTime(to, t0 + dur); const g = a.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02) }
   function keyClunk(k = 1) { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 4200, 2, .3 * k, .02); burst(a, t0, 1600, 1.5, .2 * k, .03); thud(a, t0, 400, 200, .15 * k, .05); burst(a, t0 + .015, 2600, 2, .28 * k, .03); thud(a, t0 + .015, 300, 120, .15 * k, .06) } // a key going down: a short, bright double click
   function plasticClick() { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 3400, 5, .22, .025); burst(a, t0 + .03, 2600, 6, .12, .03) }
+  // Winding, as a cassette player rewinds: a quiet, steady motor hum (about 165 Hz, with overtones near 520,
+  // 990 and 1750 Hz), the gears chattering (34 Hz) and the reels wobbling (6 Hz), a little hiss and rumble.
+  // It spins up a touch louder, then settles; the pitch barely changes. At the end of the tape it pulls
+  // tight and the motor groans against it, lower and louder, until the key pops up with a heavy clunk.
   function windStart(dir) {
     windStop(true)
     const a = audio(), t0 = a.currentTime, g = (v) => { const x = a.createGain(); x.gain.value = v; return x }, f = (type, freq, q) => { const x = a.createBiquadFilter(); x.type = type; x.frequency.value = freq; if (q) x.Q.value = q; return x }
@@ -2647,16 +2674,22 @@ input, textarea { caret-color: var(--accent); }
   function windStop(quick) {
     if (!wind) return
     const w = wind, t0 = w.a.currentTime; wind = null
-    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(0, t0 + (quick ? .05 : .3))
-    w.m.frequency.setTargetAtTime(20, t0, .12)
-    for (const x of [w.n, w.m, w.wh]) x.stop(t0 + (quick ? .08 : .35))
+    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(0, t0 + (quick ? .04 : .25))
+    w.m.frequency.setTargetAtTime(60, t0, .1)
+    for (const x of w.nodes) x.stop(t0 + (quick ? .06 : .3))
   }
+  function windStrain() { // the end of the tape: it pulls tight, the motor groans against it
+    if (!wind) return
+    const w = wind, t0 = w.a.currentTime
+    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(.42, t0 + .12)
+    w.m.frequency.cancelScheduledValues(t0); w.m.frequency.setTargetAtTime(78, t0, .08)
+    w.body.frequency.setTargetAtTime(400, t0, .1); w.body.Q.setTargetAtTime(2.2, t0, .1)
+    for (const x of [w.chg, w.hsg, w.r2g]) x.gain.setTargetAtTime(0, t0, .06)
+    w.r1g.gain.setTargetAtTime(.15, t0, .1)
+  }
+  function endClunk() { const a = audio(), t0 = a.currentTime + .005; thud(a, t0, 140, 50, .45, .16); burst(a, t0, 2300, 2, .35, .03); burst(a, t0 + .015, 4200, 3, .22, .025); thud(a, t0 + .015, 260, 90, .25, .08); burst(a, t0 + .05, 900, 3, .12, .05) } // the key popping up
   // Making one
   function openTapeMaker(ref, kind) {
-  // Winding, as a cassette player rewinds: a quiet, steady motor hum (about 165 Hz, with overtones near 520,
-  // 990 and 1750 Hz), the gears chattering (34 Hz) and the reels wobbling (6 Hz), a little hiss and rumble.
-  // It spins up a touch louder, then settles; the pitch barely changes. At the end of the tape it pulls
-  // tight and the motor groans against it, lower and louder, until the key pops up with a heavy clunk.
     const id = ref.split(':')[1], pl = PLAYLISTS.find((x) => x.id === id)
     if (TAPE.list !== id) { TAPE.list = id; TAPE.title = pl.name; TAPE.tracks = fillFor(pl, kind) }
     TAPE.kind = kind; fitTape(); closeMenu(); S.mode = 'play'; S.page = 'tape'; apply(); $('main').scrollTop = 0
@@ -2672,26 +2705,19 @@ input, textarea { caret-color: var(--accent); }
       <div class="ed"><form onsubmit="return false">
         <div class="fs"><b>A mix tape or a CD</b><p class="fine">From ${esc(pl.name)}. A cassette holds 90 minutes (45 a side), a CD-R 74.</p><div class="segc" data-tseg="kind"><button type="button" data-v="tape" aria-pressed="${tape}">A mix tape</button><button type="button" data-v="cd" aria-pressed="${!tape}">A CD</button></div></div>
         <div class="fs"><b>Written on it</b><p class="fine">In handwriting, on the card${tape ? ' and the cassette' : ' and the disc'}.</p><input type="text" id="ttitle" value="${esc(T.title)}" maxlength="28" aria-label="Title"><input type="text" id="tnote" value="${esc(T.note)}" maxlength="40" aria-label="Underneath" style="margin-top:8px"></div>
+        <div class="fs"><b>A note beside it</b><p class="fine">On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.</p>
+          <textarea id="tmsg" maxlength="240" rows="4" aria-label="The note">${esc(T.msg)}</textarea>
+          <div class="hands" role="radiogroup" aria-label="Its handwriting">${Object.entries(HANDS).map(([k, [fam, name, size, wt]]) => `<button type="button" role="radio" data-thand="${k}" aria-checked="${T.font === k}" data-tip="${name}" style="font-family:'${fam}', cursive;font-size:${Math.round(size * .78)}px;font-weight:${wt};color:${INKS[T.ink]}">Love, Sam</button>`).join('')}</div></div>
         <div class="fs"><b>The look</b><p class="fine">The same choices as a playlist's picture, and a pen.</p>
           <div class="swl"><span>${tape ? 'Cassette' : 'Disc'}</span>${tape ? sw('shell', Object.fromEntries(Object.entries(SHELLS).map(([k, v]) => [k, v]))) : sw('disc', DISCS)}</div>
           <div class="swl"><span>Paper</span>${sw('paper', PAPERS)}</div><div class="swl"><span>Pen</span>${sw('ink', INKS)}</div>
           <div class="swl" style="align-items:start"><span>Picture</span><div class="pics"><button type="button" data-tpic="none" aria-pressed="${T.pic == null}" style="display:grid;place-items:center;background:${PAPERS[T.paper]};color:${INKS[T.ink]};font-size:12px">None</button>${[7, 19, 31, 44, 58].map((sd) => `<button type="button" data-tpic="${sd}" aria-pressed="${T.pic === sd}"><img src="${artFor(sd, '', '')}" alt=""></button>`).join('')}</div></div></div>
         <div class="fs"><b>The songs</b><p class="fine">${rest.length ? `${esc(pl.name)} has ${pl.count} songs: as many as fit are on it. Take some off to put others on.` : `All of ${esc(pl.name)}.`}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}</p>
           <div class="tsongs">${songs.map(row).join('')}</div>
-  function windStrain() { // the end of the tape: it pulls tight, the motor groans against it
-    if (!wind) return
-    const w = wind, t0 = w.a.currentTime
-    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(.42, t0 + .12)
-    w.m.frequency.cancelScheduledValues(t0); w.m.frequency.setTargetAtTime(78, t0, .08)
-    w.body.frequency.setTargetAtTime(400, t0, .1); w.body.Q.setTargetAtTime(2.2, t0, .1)
-    for (const x of [w.chg, w.hsg, w.r2g]) x.gain.setTargetAtTime(0, t0, .06)
-    w.r1g.gain.setTargetAtTime(.15, t0, .1)
-  }
-  function endClunk() { const a = audio(), t0 = a.currentTime + .005; thud(a, t0, 140, 50, .45, .16); burst(a, t0, 2300, 2, .35, .03); burst(a, t0 + .015, 4200, 3, .22, .025); thud(a, t0 + .015, 260, 90, .25, .08); burst(a, t0 + .05, 900, 3, .12, .05) } // the key popping up
           <div class="tsum"><span>${songs.length} songs · ${mm(room)} left${tape ? ' on side B' : ''}</span><span>${tape ? `<span class="${secA > SIDE_LEN ? 'warn' : ''}">Side A ${mm(secA)}</span> · <span class="${secB > SIDE_LEN ? 'warn' : ''}">Side B ${mm(secB)}</span> of 45:00 each${secA > SIDE_LEN || secB > SIDE_LEN ? ' (a side runs over: take a song off)' : ''}` : `${mm(secs(songs))} of 74:00`}</span></div>
           ${rest.length ? `<div style="display:flex;gap:8px;margin-top:10px"><select id="tadd" aria-label="A song to put on">${rest.map((x) => `<option value="${x.key}">${esc(x.title)} · ${esc(x.album.artist)}</option>`).join('')}</select><button class="btn" type="button" data-tadd style="margin-top:10px">${ICON.plus} Put it on</button></div>` : ''}</div>
         <div class="foot"><span class="sp"></span><button class="btn" type="button" data-page="playlists">Cancel</button><button class="btn primary" type="button" data-tlink>${ICON.share} Make the link</button></div>
-      </form><aside class="tprev">${caseHtml(TAPE, false, 'maker')}<button class="btn" type="button" data-topen>${ICON.play} Open it as they will</button></aside></div></div>`
+      </form><aside class="tprev">${caseHtml(TAPE, false, 'maker')}${noteHtml(TAPE, 'mini')}<button class="btn" type="button" data-topen>${ICON.play} Open it as they will</button></aside></div></div>`
   }
   function fitTape() { // (a CD holds less than a tape: what doesn't fit comes off the end)
     let off = 0; while (!fits(TAPE.tracks)) { TAPE.tracks.pop(); off++ }
@@ -2702,6 +2728,7 @@ input, textarea { caret-color: var(--accent); }
     if (S.page !== 'tape') return
     const sg = e.target.closest('[data-tseg] button'); if (sg) { TAPE.kind = sg.dataset.v; fitTape(); return rerenderMaker() }
     const swb = e.target.closest('[data-sw] button'); if (swb) { TAPE[swb.parentElement.dataset.sw] = swb.dataset.v; return rerenderMaker() }
+    const hb = e.target.closest('[data-thand]'); if (hb) { TAPE.font = hb.dataset.thand; return rerenderMaker() }
     const pc = e.target.closest('[data-tpic]'); if (pc) { TAPE.pic = pc.dataset.tpic === 'none' ? null : +pc.dataset.tpic; return rerenderMaker() }
     const del = e.target.closest('[data-tdel]'); if (del) { TAPE.tracks = TAPE.tracks.filter((k) => k !== del.dataset.tdel); hideTip(); return rerenderMaker() }
     if (e.target.closest('[data-tadd]')) {
@@ -2714,6 +2741,7 @@ input, textarea { caret-color: var(--accent); }
   })
   $('main').addEventListener('input', (e) => {
     if (S.page !== 'tape') return
+    if (e.target.id === 'tmsg') { TAPE.msg = e.target.value; const pv = $('main').querySelector('.tprev'), old = pv.querySelector('.tnote'), html = noteHtml(TAPE, 'mini'); if (old) old.outerHTML = html || ''; else if (html) pv.querySelector('.case').insertAdjacentHTML('afterend', html); return }
     if (e.target.id === 'ttitle' || e.target.id === 'tnote') { TAPE[e.target.id === 'ttitle' ? 'title' : 'note'] = e.target.value; const c = $('main').querySelector('.tprev'); c.innerHTML = caseHtml(TAPE, false, 'maker') + `<button class="btn" type="button" data-topen>${ICON.play} Open it as they will</button>` }
   })
 
