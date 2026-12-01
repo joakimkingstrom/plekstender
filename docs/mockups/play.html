@@ -330,7 +330,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .hand { font-family: 'Caveat', cursive; }
 .marker { font-family: 'Permanent Marker', cursive; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.case { --w: 440px; --h: 290px; position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); cursor: pointer; }
+.case { --w: 280px; --h: 440px; position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); cursor: pointer; }
 .case.cd { --w: 350px; --h: 310px; }
 .case:not(.open):hover { transform: translateY(-4px); }
 .case.open { transform: translateX(calc(var(--w) / 2)) rotateX(14deg); cursor: default; }
@@ -348,19 +348,16 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .case.cd .tray::before { content: ''; position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
 .case.cd .tray > * { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
 /* the tape's case: the card's inside lies in the base, under the cassette; the lid, opened, is just clear plastic */
-.case.tape.open { transform: translate(-150px, calc(var(--h) / -2 + 10px)) rotateX(14deg); }
-/* A cassette case is hinged along its long side: the lid swings down, towards you */
-.case.tape .lid { transform-origin: center bottom; }
-.case.tape.open .lid { transform: translateY(6px) rotateX(-174deg); }
-.case.tape .lid .bk { transform: rotateX(180deg); }
-.case.tape .tray::after { left: 9%; right: 9%; top: auto; bottom: -7px; width: auto; height: 9px; background: repeating-linear-gradient(90deg, rgba(220,222,228,.5) 0 16%, rgba(220,222,228,.12) 16% 25%); }
+/* A cassette case stands like a J-card: portrait, the spine on the left; the lid opens like a book,
+   along that long side, and the cassette lies on its side in it */
+.case.tape.open { transform: translateX(calc(var(--w) / 2 - 200px)) rotateX(14deg); }
 .case.tape .tray .jlist { position: absolute; inset: 7px; border-radius: 3px; }
 .case.tape .bk .clear { position: absolute; inset: 0; border-radius: 6px; background: rgba(205,210,218,.13); box-shadow: inset 0 0 0 7px rgba(255,255,255,.12), inset 0 0 0 8px rgba(0,0,0,.25); }
-.case.tape .bk .clear i { position: absolute; top: 44%; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55) 0 28%, rgba(255,255,255,.14) 30% 62%, transparent 64%); }
-.case.tape .bk .clear i:first-child { left: 31%; } .case.tape .bk .clear i:last-child { right: 31%; }
-.cassbox { position: absolute; z-index: 2; left: 4%; top: 6%; width: 92%; filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); transition: transform 1.05s cubic-bezier(.3, .75, .25, 1), filter 1s ease; }
+.case.tape .bk .clear i { position: absolute; left: calc(50% - 10px); width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55) 0 28%, rgba(255,255,255,.14) 30% 62%, transparent 64%); }
+.case.tape .bk .clear i:first-child { top: 31%; } .case.tape .bk .clear i:last-child { bottom: 31%; }
+.cassbox { position: absolute; z-index: 2; left: 50%; top: 50%; width: 396px; transform: translate(-50%, -50%) rotate(90deg); filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); transition: transform 1.05s cubic-bezier(.3, .75, .25, 1), filter 1s ease; }
 .cassbox .cass { width: 100%; }
-.case.tape.out .cassbox { transform: translate(var(--sx), var(--sy)) rotate(var(--sr)); filter: drop-shadow(0 18px 24px rgba(0,0,0,.5)); }
+.case.tape.out .cassbox { transform: translate(calc(-50% + var(--sx)), calc(-50% + var(--sy))) rotate(var(--sr)); filter: drop-shadow(0 18px 24px rgba(0,0,0,.5)); }
 .tpub.m-play .cass .reel, .tpub.m-ff .cass .reel, .tpub.m-rew .cass .reel { animation-play-state: running; }
 .tpub.m-ff .cass .reel, .tpub.m-rew .cass .reel { animation-duration: .32s; }
 .tpub.m-rew .cass .reel { animation-direction: reverse; }
@@ -381,6 +378,11 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .jfront .note { font-size: 22px; opacity: .85; margin-top: 4px; }
 .case.cd .jfront .ttl { font-family: 'Permanent Marker', cursive; font-size: 30px; font-weight: 400; }
 .case.cd .jfront { border-left: 14px solid rgba(0,0,0,.18); }
+.case.tape .jfront { padding-left: 30px; }
+.case.tape .jfront .spine { position: absolute; left: 0; top: 0; bottom: 0; width: 30px; box-sizing: border-box; padding: 14px 0; background: color-mix(in srgb, var(--ink) 10%, var(--paper)); border-right: 1px solid color-mix(in srgb, var(--ink) 25%, transparent); writing-mode: vertical-rl; transform: rotate(180deg); display: flex; align-items: center; font-size: 20px; line-height: 1; white-space: nowrap; overflow: hidden; }
+.case.tape .jfront img { height: 52%; }
+.case.tape .jfront .words { padding: 8px 16px 12px; }
+.case.tape .jfront .ttl { font-size: 36px; }
 .jlist { position: absolute; inset: 0; padding: 18px 22px; background: var(--paper) repeating-linear-gradient(transparent 0 27px, color-mix(in srgb, var(--ink) 14%, transparent) 27px 28px); background-position: 0 14px; color: var(--ink); font-family: 'Caveat', cursive; font-size: 19px; line-height: 28px; overflow: hidden; }
 .jlist .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 .jlist .cols { grid-template-columns: 1fr; font-size: calc(var(--lh) * .7); line-height: var(--lh); }
@@ -2395,13 +2397,15 @@ input, textarea { caret-color: var(--accent); }
     const short = !tape && songs.length > 11 // (two columns on a CD's card: just the songs' names)
     const li = (x, i) => `<li data-ti="${i}" data-tip="${esc(x.title)} – ${esc(x.album.artist)}">${esc(x.title)}${short ? '' : ` <span style="opacity:.7">– ${esc(x.album.artist)}</span>`}</li>`
     // The writing gets smaller as the list gets longer, so it all fits on the card (a long CD list: two columns).
-    const two = tape || songs.length > 11, half = tape ? split : Math.ceil(songs.length / 2)
-    const rows = two ? Math.max(half, songs.length - half) + (tape ? 1 : 0) : songs.length, lh = Math.max(14, Math.min(28, Math.floor(((tape ? 290 : 310) - 34) / rows)))
+    const two = !tape && songs.length > 11, half = tape ? split : Math.ceil(songs.length / 2)
+    const rows = tape ? songs.length + 2 : two ? Math.max(half, songs.length - half) : songs.length, lh = Math.max(14, Math.min(28, Math.floor(((tape ? 440 : 310) - 34) / rows)))
     const head = (h) => tape ? `<h6>${h}</h6>` : ''
-    const list = `<div class="cols ${two ? 'two' : ''}" style="--lh:${lh}px">` + (two
+    const list = `<div class="cols ${two ? 'two' : ''}" style="--lh:${lh}px">` + (tape // (a tape's card: side A, then side B)
+      ? `${head('Side A')}<ol>${songs.slice(0, half).map(li).join('')}</ol>${head('Side B')}<ol style="counter-reset:n ${half}">${songs.slice(half).map((x, k) => li(x, k + half)).join('')}</ol>`
+      : two
       ? `<div>${head('Side A')}<ol>${songs.slice(0, half).map(li).join('')}</ol></div><div>${head('Side B')}<ol style="counter-reset:n ${half}">${songs.slice(half).map((x, k) => li(x, k + half)).join('')}</ol></div>`
       : `<ol>${songs.map(li).join('')}</ol>`) + '</div>'
-    const front = `<div class="jfront">${T.pic != null ? `<img src="${artFor(T.pic, '', '')}" alt="">` : ''}<div class="words"><div class="ttl hand">${esc(T.title)}</div><div class="note hand">${esc(T.note)}</div></div></div>`
+    const front = `<div class="jfront">${tape ? `<div class="spine hand">${esc(T.title)}</div>` : ''}${T.pic != null ? `<img src="${artFor(T.pic, '', '')}" alt="">` : ''}<div class="words"><div class="ttl hand">${esc(T.title)}</div><div class="note hand">${esc(T.note)}</div></div></div>`
     if (tape) return `<div class="case tape ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]}" role="button" tabindex="0" aria-label="The mix tape: open it">
       <div class="tray"><div class="jlist">${list}</div><div class="cassbox">${cassetteSvg(T, where)}</div></div>
       <div class="lid"><div class="fr">${front}</div><div class="bk"><div class="clear"><i></i><i></i></div></div></div></div>`
@@ -2445,7 +2449,7 @@ input, textarea { caret-color: var(--accent); }
     cs.classList.add('open')
     if (S.view === 'cd') { setTimeout(() => { playing = true; renderNow() }, 1000); return renderTapeCtl() }
     const r = Math.random
-    cs.style.setProperty('--sx', `${440 + r() * 50}px`); cs.style.setProperty('--sy', `${-20 + r() * 70}px`); cs.style.setProperty('--sr', `${(4 + r() * 9) * (r() < .5 ? -1 : 1)}deg`)
+    cs.style.setProperty('--sx', `${345 + r() * 40}px`); cs.style.setProperty('--sy', `${-50 + r() * 90}px`); cs.style.setProperty('--sr', `${(4 + r() * 9) * (r() < .5 ? -1 : 1)}deg`)
     setTimeout(() => cs.classList.add('out'), 1150) // once it's open, the tape slides out
     setTimeout(() => { TP.ready = true; TP.side = 'A'; TP.pos = 0; setTapeMode('play') }, 2250)
     renderTapeCtl()
