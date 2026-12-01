@@ -345,7 +345,29 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .case .tray::after { content: ''; position: absolute; z-index: 3; left: -7px; top: 9%; bottom: 9%; width: 9px; border-radius: 3px; background: repeating-linear-gradient(rgba(220,222,228,.5) 0 16%, rgba(220,222,228,.12) 16% 25%); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
 .case.cd .tray { background: #121214; }
 .case.cd .tray::before { content: ''; position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
-.case .tray > * { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+.case.cd .tray > * { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+/* the tape's case: the card's inside lies in the base, under the cassette; the lid, opened, is just clear plastic */
+.case.tape.open { transform: translate(calc(var(--w) / 2 - 40px), -120px) rotateX(14deg); }
+.case.tape .tray .jlist { position: absolute; inset: 7px; border-radius: 3px; }
+.case.tape .bk .clear { position: absolute; inset: 0; border-radius: 6px; background: rgba(205,210,218,.13); box-shadow: inset 0 0 0 7px rgba(255,255,255,.12), inset 0 0 0 8px rgba(0,0,0,.25); }
+.case.tape .bk .clear i { position: absolute; top: 44%; width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.55) 0 28%, rgba(255,255,255,.14) 30% 62%, transparent 64%); }
+.case.tape .bk .clear i:first-child { left: 31%; } .case.tape .bk .clear i:last-child { right: 31%; }
+.cassbox { position: absolute; z-index: 2; left: 4%; top: 6%; width: 92%; filter: drop-shadow(0 3px 5px rgba(0,0,0,.4)); transition: transform 1.05s cubic-bezier(.3, .75, .25, 1), filter 1s ease; }
+.cassbox .cass { width: 100%; }
+.case.tape.out .cassbox { transform: translate(var(--sx), var(--sy)) rotate(var(--sr)); filter: drop-shadow(0 18px 24px rgba(0,0,0,.5)); }
+.tpub.m-play .cass .reel, .tpub.m-ff .cass .reel, .tpub.m-rew .cass .reel { animation-play-state: running; }
+.tpub.m-ff .cass .reel, .tpub.m-rew .cass .reel { animation-duration: .32s; }
+.tpub.m-rew .cass .reel { animation-direction: reverse; }
+/* a cassette deck's keys */
+.keys { display: flex; gap: 6px; }
+.key { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 54px; height: 42px; padding: 0 12px; border-radius: 6px; background: linear-gradient(#3c3c42, #2a2a2f); color: #e9e6df; box-shadow: 0 4px 0 #111113, inset 0 1px 0 rgba(255,255,255,.12); transition: transform .06s, box-shadow .06s, color .1s; }
+.key:hover { color: #fff; }
+.key:active, .key.down { transform: translateY(4px); box-shadow: 0 0 0 #111113, inset 0 2px 4px rgba(0,0,0,.55); background: #252529; }
+.key.down { color: var(--accent); }
+.key .icon { width: 17px; height: 17px; }
+.key span { font-size: 12px; font-weight: 600; }
+.key:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.counter { font-family: ui-monospace, monospace; font-size: 12px; letter-spacing: .08em; color: rgba(241,239,233,.6); }
 .jfront { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
 .jfront img { width: 100%; height: 56%; object-fit: cover; display: block; }
 .jfront .words { flex: 1; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; }
@@ -367,7 +389,6 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .jlist li.now { background: linear-gradient(transparent 52%, rgba(255, 214, 0, .55) 52%, rgba(255, 214, 0, .55) 90%, transparent 90%); font-weight: 700; }
 .cass { width: 92%; display: block; }
 .cass .reel { animation: spin 2.6s linear infinite; animation-play-state: paused; transform-box: view-box; }
-.tpub.playing .cass .reel, .tprev.playing .cass .reel { animation-play-state: running; }
 .discwrap { position: relative; width: 88%; aspect-ratio: 1; }
 .disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); animation: spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
 .tpub.playing .disc { animation-play-state: running; }
@@ -2210,6 +2231,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     S.view = v; pubKey = ''
     if (v === 'album') { srcAlbum = ALBUMS[0]; S.from = 'album'; queue = albumQueue(ALBUMS[0]); at = 0 }
     if (v === 'song') { const x = ON_REPEAT[1]; S.from = 'album'; srcAlbum = x.album; queue = [{ ...x, by: '' }]; at = 0 }
+    windStop(true); Object.assign(TP, { side: 'A', pos: 0, mode: 'stop', ready: false }); tapeKey = ''; $('tpub').classList.remove('m-play', 'm-ff', 'm-rew')
     if (v === 'tape' || v === 'cd') { TAPE.kind = v; fitTape(); S.from = 'playlist'; srcLabel = TAPE.title; queue = TAPE.tracks.map((k) => ({ ...trackByKey(k), by: '' })); at = 0; tapeOpen = false }
     if (v !== 'app') { t = 0; playing = false; S.side = 'front'; S.full = false; closeMenu(); for (const id of ['queue', 'path', 'moarpop', 'wpick']) $(id).hidden = true }
     else if (S.np === 'off') S.np = 'bar'
@@ -2311,11 +2333,17 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
       ? `<div>${head('Side A')}<ol>${songs.slice(0, half).map(li).join('')}</ol></div><div>${head('Side B')}<ol style="counter-reset:n ${half}">${songs.slice(half).map((x, k) => li(x, k + half)).join('')}</ol></div>`
       : `<ol>${songs.map(li).join('')}</ol>`) + '</div>'
     const front = `<div class="jfront">${T.pic != null ? `<img src="${artFor(T.pic, '', '')}" alt="">` : ''}<div class="words"><div class="ttl hand">${esc(T.title)}</div><div class="note hand">${esc(T.note)}</div></div></div>`
-    const inside = tape ? cassetteSvg(T, where) : `<div class="discwrap"><div class="disc"><div class="dw"><b>${esc(T.title)}</b><span>${esc(T.note)}</span></div></div><div class="dsheen"></div></div>`
+    if (tape) return `<div class="case tape ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]}" role="button" tabindex="0" aria-label="The mix tape: open it">
+      <div class="tray"><div class="jlist">${list}</div><div class="cassbox">${cassetteSvg(T, where)}</div></div>
+      <div class="lid"><div class="fr">${front}</div><div class="bk"><div class="clear"><i></i><i></i></div></div></div></div>`
+    const inside = `<div class="discwrap"><div class="disc"><div class="dw"><b>${esc(T.title)}</b><span>${esc(T.note)}</span></div></div><div class="dsheen"></div></div>`
     return `<div class="case ${tape ? 'tape' : 'cd'} ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]};--dtop:${DISCS[T.disc]}" role="button" tabindex="0" aria-label="${tape ? 'The mix tape' : 'The CD'}: open it">
       <div class="tray">${inside}</div><div class="lid"><div class="fr">${front}</div><div class="bk"><div class="jlist">${list}</div></div></div></div>`
   }
-  // The page the link opens
+  // The page the link opens. A CD: the case opens (the inside of the lid is the track list), and it
+  // plays, spinning; the usual buttons. A tape: the case opens, then the cassette slides out of it
+  // (at an angle, a little different each time) off the card it lay on, which has the track list, and
+  // it plays. It's a tape: no skipping, but rewind and fast forward (and their sound), and turn it over.
   let tapeKey = ''
   function renderTapePage() {
     const box = $('tpub'), on = S.view === 'tape' || S.view === 'cd'
@@ -2330,31 +2358,129 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
         <div class="pfoot">Listen only: there's nothing to download · the link works until <b>Dec 24</b> · made with Plekstender</div>`
       const cs = box.querySelector('.case') // (the maker's preview has one too: always look inside this page)
       cs.onclick = (e) => {
-        if (!tapeOpen) { tapeOpen = true; cs.classList.add('open'); setTimeout(() => { playing = true; renderNow() }, 900); return renderTapeCtl() }
-        const li = e.target.closest('.jlist li'); if (li) { at = +li.dataset.ti; t = 0; playing = true; renderNow() }
+        if (!tapeOpen) return openCase(cs)
+        const li = !tape && e.target.closest('.jlist li'); if (li) { at = +li.dataset.ti; t = 0; playing = true; renderNow() }
       }
       cs.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !tapeOpen) { e.preventDefault(); cs.click() } }
     }
-    box.classList.toggle('playing', playing)
-    box.querySelectorAll('.jlist li').forEach((li) => li.classList.toggle('now', tapeOpen && +li.dataset.ti === at))
+    box.classList.toggle('playing', !tape && playing)
+    const cur = tape ? (TP.ready ? tapeWhere()?.i ?? -1 : -1) : at
+    box.querySelectorAll('.jlist li').forEach((li) => li.classList.toggle('now', tapeOpen && +li.dataset.ti === cur))
     renderTapeCtl(); tapeTick()
+  }
+  function openCase(cs) {
+    tapeOpen = true
+    // (The real one starts loading the first song now, so it can start the moment the case is open
+    // and the tape is out, with no wait.)
+    plasticClick()
+    cs.classList.add('open')
+    if (S.view === 'cd') { setTimeout(() => { playing = true; renderNow() }, 1000); return renderTapeCtl() }
+    const r = Math.random
+    cs.style.setProperty('--sx', `${200 + r() * 70}px`); cs.style.setProperty('--sy', `${195 + r() * 30}px`); cs.style.setProperty('--sr', `${(4 + r() * 9) * (r() < .5 ? -1 : 1)}deg`)
+    setTimeout(() => cs.classList.add('out'), 1150) // once it's open, the tape slides out
+    setTimeout(() => { TP.ready = true; TP.side = 'A'; TP.pos = 0; setTapeMode('play') }, 2250)
+    renderTapeCtl()
   }
   function renderTapeCtl() {
     const c = $('tctl'); if (!c) return
-    if (!tapeOpen) { c.innerHTML = `<div class="hint2">${S.view === 'tape' ? 'Open the case' : 'Open the case'} ↑</div>`; return }
-    const n = now(), split = sideSplit(tapeSongs()), side = S.view === 'tape' ? (at < split ? 'Side A' : 'Side B') + ' · ' : ''
-    c.innerHTML = `<div class="deck"><button class="ib" type="button" id="tprev" data-tip="${S.view === 'tape' ? 'Rewind' : 'Previous'}">${ICON.prev}</button><button class="ib big" type="button" id="tpp" data-tip="${playing ? 'Pause' : 'Play'}">${playing ? ICON.pause : ICON.play}</button><button class="ib" type="button" id="tnext" data-tip="${S.view === 'tape' ? 'Fast forward' : 'Next'}">${ICON.next}</button></div>
-      <div class="tline"><i id="tfill"></i></div><div class="nowl">${side}${at + 1}. <b>${esc(n.title)}</b> · ${esc(n.album.artist)}</div>`
+    if (!tapeOpen) { c.innerHTML = `<div class="hint2">Open the case ↑</div>`; return }
+    if (S.view === 'tape') {
+      if (!TP.ready) { c.innerHTML = ''; return }
+      const w = tapeWhere(), keys = [['rew', ICON.rew, 'Rewind'], ['play', ICON.play, 'Play'], ['stop', ICON.stopSq, 'Stop'], ['ff', ICON.ff, 'Fast forward']]
+      c.innerHTML = `<div class="keys">${keys.map(([m, ic, n]) => `<button type="button" class="key ${TP.mode === m ? 'down' : ''}" data-tk="${m}" data-tip="${n}" aria-pressed="${TP.mode === m}">${ic}</button>`).join('')}<button type="button" class="key" data-tk="turn" data-tip="Turn the tape over">${ICON.turn}<span>Side ${TP.side === 'A' ? 'B' : 'A'}</span></button></div>
+        <div class="tline"><i id="tfill"></i></div><div class="nowl" id="tnowl"></div>`
+      c.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => (b.dataset.tk === 'turn' ? turnTape() : setTapeMode(b.dataset.tk))))
+      tapeCtlKey = TP.mode + '|' + (w ? w.i : '-') + '|' + TP.side
+      return tapeTick()
+    }
+    const n = now()
+    c.innerHTML = `<div class="deck"><button class="ib" type="button" id="tprev" data-tip="Previous">${ICON.prev}</button><button class="ib big" type="button" id="tpp" data-tip="${playing ? 'Pause' : 'Play'}">${playing ? ICON.pause : ICON.play}</button><button class="ib" type="button" id="tnext" data-tip="Next">${ICON.next}</button></div>
+      <div class="tline"><i id="tfill"></i></div><div class="nowl">${at + 1}. <b>${esc(n.title)}</b> · ${esc(n.album.artist)}</div>`
     $('tpp').onclick = () => { playing = !playing; renderNow() }; $('tnext').onclick = () => skip(1); $('tprev').onclick = prev
   }
   function tapeTick() {
     if ($('tpub').hidden || !tapeOpen) return
-    const n = now(); if ($('tfill')) $('tfill').style.width = Math.min(1, t / n.len) * 100 + '%'
     const q = (id) => $('tpub').querySelector('#' + id)
-    if (S.view !== 'tape' || !q('packL')) return
-    const songs = tapeSongs(), split = sideSplit(songs), a = at < split ? 0 : split, b = at < split ? split : songs.length
-    const len = songs.slice(a, b).reduce((s, x) => s + x.len, 0), done = songs.slice(a, at).reduce((s, x) => s + x.len, 0) + t, f = Math.min(1, done / len)
-    q('packL').setAttribute('r', 18 + 22 * (1 - f)); q('packR').setAttribute('r', 18 + 22 * f); q('cside').textContent = at < split ? 'A' : 'B'
+    if (S.view !== 'tape') { if (q('tfill')) q('tfill').style.width = Math.min(1, t / now().len) * 100 + '%'; return }
+    const f = TP.pos / SIDE_LEN, w = tapeWhere(), sec = Math.floor(TP.pos)
+    if (q('packL')) { q('packL').setAttribute('r', 18 + 22 * (1 - f)); q('packR').setAttribute('r', 18 + 22 * f); q('cside').textContent = TP.side }
+    if (q('tfill')) q('tfill').style.width = f * 100 + '%'
+    const nl = q('tnowl'); if (!nl) return
+    const counter = `<span class="counter">${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}</span>`
+    nl.innerHTML = `Side ${TP.side} · ${counter} · ` + (TP.mode === 'ff' || TP.mode === 'rew' ? (TP.mode === 'ff' ? 'fast forward' : 'rewinding') : w ? `${w.i + 1}. <b>${esc(w.x.title)}</b> · ${esc(w.x.album.artist)}` : TP.pos >= SIDE_LEN - .5 ? `the end of side ${TP.side}: turn it over` : 'blank tape')
+  }
+
+  // ---------- the tape deck ----------
+  // Where the tape is, on the side that's up (0 to 45 minutes). Turning it over: where side A
+  // stopped is where side B starts, as on a real one.
+  const TP = { side: 'A', pos: 0, mode: 'stop', ready: false }
+  let tapeCtlKey = ''
+  ICON.ff = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 6l9.5 6L2 18zM12 6l9.5 6L12 18z"/></svg>'
+  ICON.rew = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M22 6l-9.5 6 9.5 6zM12 6l-9.5 6 9.5 6z"/></svg>'
+  ICON.stopSq = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="1.5"/></svg>'
+  ICON.turn = sv('<path d="M4 12a8 8 0 0 1 14-5.3L20 9M20 4v5h-5M20 12a8 8 0 0 1-14 5.3L4 15M4 20v-5h5"/>')
+  function sideList(side) { const songs = tapeSongs(), k = sideSplit(songs); return side === 'A' ? songs.slice(0, k).map((x, i) => [x, i]) : songs.slice(k).map((x, i) => [x, i + k]) }
+  function tapeWhere() { let start = 0; for (const [x, i] of sideList(TP.side)) { if (TP.pos < start + x.len) return { i, x, t: TP.pos - start }; start += x.len } return null } // (null: past the last song: blank tape)
+  const WIND = 30 // fast forward and rewind: about thirty times as fast
+  function tapeClock() {
+    const v = { play: 1, ff: WIND, rew: -WIND }[TP.mode]; if (!v) return
+    TP.pos = Math.max(0, Math.min(SIDE_LEN, TP.pos + v * .25))
+    const w = tapeWhere(); if (w) { at = w.i; t = w.t }
+    if ((v > 0 && TP.pos >= SIDE_LEN) || (v < 0 && TP.pos <= 0)) return setTapeMode('stop', true) // the end (or the start): the deck stops itself
+    windPitch(TP.pos / SIDE_LEN)
+    const key = TP.mode + '|' + (w ? w.i : '-') + '|' + TP.side
+    if (key !== tapeCtlKey) renderTapePage(); else tapeTick()
+  }
+  function setTapeMode(m, auto) {
+    if (!auto && TP.mode === m && (m === 'ff' || m === 'rew')) m = 'stop' // (pressing a winding key again stops it)
+    if (!auto && m === 'play' && TP.pos >= SIDE_LEN - .5) { toast(`The end of side ${TP.side}: turn the tape over`); return }
+    if (!auto && TP.mode === m) return
+    TP.mode = m; keyClunk(auto ? .6 : 1)
+    if (m === 'ff' || m === 'rew') windStart(m); else windStop()
+    const box = $('tpub'); box.classList.remove('m-play', 'm-ff', 'm-rew'); if (m !== 'stop') box.classList.add('m-' + m)
+    renderTapePage()
+  }
+  function turnTape() {
+    if (TP.mode !== 'stop') setTapeMode('stop')
+    const svg = $('tpub').querySelector('.cass'); plasticClick()
+    svg.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 230, easing: 'ease-in' }).onfinish = () => {
+      TP.side = TP.side === 'A' ? 'B' : 'A'; TP.pos = SIDE_LEN - TP.pos
+      const w = tapeWhere(); if (w) { at = w.i; t = w.t }
+      renderTapePage(); svg.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 230, easing: 'ease-out' })
+    }
+  }
+
+  // ---------- the deck's sounds, made here (no files): the keys, the case, the tape winding ----------
+  let actx = null, noise = null, wind = null
+  function audio() {
+    if (!actx) { actx = new (window.AudioContext || window.webkitAudioContext)(); const len = actx.sampleRate * 2; noise = actx.createBuffer(1, len, actx.sampleRate); const d = noise.getChannelData(0); for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1 }
+    if (actx.state === 'suspended') actx.resume()
+    return actx
+  }
+  function burst(a, t0, freq, q, gain, dur) { const n = a.createBufferSource(); n.buffer = noise; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = a.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); n.connect(f).connect(g).connect(a.destination); n.start(t0, Math.random()); n.stop(t0 + dur + .02) }
+  function thud(a, t0, from, to, gain, dur) { const o = a.createOscillator(); o.frequency.setValueAtTime(from, t0); o.frequency.exponentialRampToValueAtTime(to, t0 + dur); const g = a.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02) }
+  function keyClunk(k = 1) { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 2200, 3, .32 * k, .035); thud(a, t0, 150, 55, .3 * k, .12); burst(a, t0 + .045, 900, 4, .12 * k, .05) } // a key going down, and the mechanism catching
+  function plasticClick() { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 3400, 5, .22, .025); burst(a, t0 + .03, 2600, 6, .12, .03) }
+  function windStart(dir) {
+    windStop(true)
+    const a = audio(), t0 = a.currentTime, out = a.createGain(); out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.16, t0 + .35); out.connect(a.destination)
+    const n = a.createBufferSource(); n.buffer = noise; n.loop = true; const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.1; n.connect(bp).connect(out) // the tape rushing past
+    const m = a.createOscillator(); m.type = 'sawtooth'; m.frequency.setValueAtTime(25, t0); const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; const mg = a.createGain(); mg.gain.value = .45; m.connect(lp).connect(mg).connect(out) // the motor, spinning up
+    const wh = a.createOscillator(); wh.type = 'sine'; const wg = a.createGain(); wg.gain.value = .05; wh.connect(wg).connect(out) // a thin whine that rises as the reel fills
+    n.start(); m.start(); wh.start()
+    wind = { a, out, n, m, wh, bp, dir }; windPitch(TP.pos / SIDE_LEN, .45)
+  }
+  function windPitch(f, ramp = .2) { // the full reel turns slower and the empty one faster: the sound shifts as it winds
+    if (!wind) return
+    const s = wind.dir === 'ff' ? f : 1 - f, t0 = wind.a.currentTime
+    wind.m.frequency.setTargetAtTime(70 + 55 * s, t0, ramp); wind.wh.frequency.setTargetAtTime(1400 + 1300 * s, t0, ramp); wind.bp.frequency.setTargetAtTime(600 + 500 * s, t0, ramp)
+  }
+  function windStop(quick) {
+    if (!wind) return
+    const w = wind, t0 = w.a.currentTime; wind = null
+    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(0, t0 + (quick ? .05 : .3))
+    w.m.frequency.setTargetAtTime(20, t0, .12)
+    for (const x of [w.n, w.m, w.wh]) x.stop(t0 + (quick ? .08 : .35))
   }
   // Making one
   function openTapeMaker(ref, kind) {
@@ -2506,6 +2632,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 
   // ---------- the clock ----------
   setInterval(() => {
+    if (S.view === 'tape') return tapeClock()
     if (!playing || scrubbing) return
     const shown = nextShown()
     t += 0.25
