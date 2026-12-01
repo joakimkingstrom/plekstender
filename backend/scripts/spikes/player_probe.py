@@ -20,7 +20,7 @@ Usage (from backend/):
   PLEX_URL=http://192.168.1.10:32400 PLEX_TOKEN=xxxx uv run python scripts/spikes/player_probe.py
   ... player_probe.py --section 3 --sample 300 --json player-report.json
   ... player_probe.py --stream --queue --json player-report.json
-  ... player_probe.py --timeline --json timeline-report.json   (adds one play to one track)
+  ... player_probe.py --timeline --json timeline-report.json   (adds up to two plays to one track)
 
 Spike 2 also needs what Plexamp itself sends when it starts a radio with a DJ; that can't be
 asked of the server. See "Capturing Plexamp" at the end of this file.
@@ -31,6 +31,7 @@ The token is read from the environment and never printed.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import os
 import sys
@@ -219,7 +220,8 @@ def range_probe(plex: Plex, tracks: list[dict[str, Any]]) -> dict[str, Any]:
             f"bytes={middle}-{middle + 1023}",
         ),
     ):
-        resp = plex.http.get(part["key"], headers={"Range": rng})
+        # (Asked for as a file: with the client's Accept: application/json, Plex answers 503.)
+        resp = plex.http.get(part["key"], headers={"Range": rng, "Accept": "*/*"})
         out[label] = {
             "status": resp.status_code,
             "content_range": resp.headers.get("Content-Range"),
@@ -306,7 +308,10 @@ def lyrics_probe(tracks: list[dict[str, Any]]) -> dict[str, Any]:
 
 def stations_probe(plex: Plex, section: str, start_queue: bool) -> dict[str, Any]:
     """Spike 2: the stations Plex offers, and (--queue) the shape of a play queue from one."""
-    hubs = plex.get(f"/hubs/sections/{section}", count=12).get("Hub", [])
+    # The station hubs only come when asked for (as Plex Web and Plexamp ask).
+    hubs = plex.get(
+        f"/hubs/sections/{section}", count=12, includeStations=1, includeStationDirectories=1
+    ).get("Hub", [])
     stations = []
     for h in hubs:
         for item in h.get("Metadata", []) + h.get("Directory", []):
@@ -351,37 +356,77 @@ def stations_probe(plex: Plex, section: str, start_queue: bool) -> dict[str, Any
     return out
 
 
+def history_count(plex: Plex, key: str) -> int:
+    data = plex.get("/status/sessions/history/all", metadataItemID=key)
+    return int(data.get("size", len(data.get("Metadata", []))))
+
+
+def counts(plex: Plex, key: str) -> dict[str, int]:
+    meta = plex.get(f"/library/metadata/{key}").get("Metadata", [{}])[0]
+    return {"views": int(meta.get("viewCount", 0)), "history": history_count(plex, key)}
+
+
 def timeline_probe(plex: Plex, tracks: list[dict[str, Any]]) -> dict[str, Any]:
-    """Spike 3: does a player's timeline make Plex count a play?"""
-    t = tracks[0]
-    key = t["ratingKey"]
+    """Spike 3: what makes Plex count a play (its play count, and an entry in its history)?
+
+    A. Timelines alone (the first run: not counted).
+    B. A session as a player makes one: the file read (as the browser would stream it) while
+       timelines say playing, then stopped near the end, all under one session id.
+    C. If B isn't counted: a scrobble (/:/scrobble, "mark as played").
+    Each one that counts adds a play to the track, so at most two are added."""
+    t = next((x for x in tracks if int(x.get("duration", 0)) > 60_000), tracks[0])
+    key = str(t["ratingKey"])
     duration = int(t.get("duration", 200_000))
-    before = plex.get(f"/library/metadata/{key}").get("Metadata", [{}])[0].get("viewCount", 0)
-    common = {
-        "ratingKey": key,
-        "key": f"/library/metadata/{key}",
-        "duration": duration,
-        "hasMDE": 1,
-    }
-    codes = []
-    for state, at in (
-        ("playing", 0),
-        ("playing", duration // 2),
-        ("stopped", int(duration * 0.95)),
-    ):
-        codes.append(
-            plex.http.get("/:/timeline", params={**common, "state": state, "time": at}).status_code
+    part = next((p for m in t.get("Media", []) for p in m.get("Part", []) if p.get("key")), None)
+    session = f"{CLIENT}-{int(time.time())}"
+    common = {"ratingKey": key, "key": f"/library/metadata/{key}", "duration": duration}
+    out: dict[str, Any] = {"before": counts(plex, key)}
+
+    # B: the session
+    codes, seen = [], False
+    headers = {"X-Plex-Session-Identifier": session}
+    stream = (
+        plex.http.stream("GET", part["key"], headers={**headers, "Accept": "*/*"})
+        if part
+        else contextlib.nullcontext()
+    )
+    with stream as resp:
+        if part:
+            next(resp.iter_bytes(65536), None)  # (reading has begun: the stream is open)
+        for state, at in (
+            ("playing", 0),
+            ("playing", duration // 2),
+            ("playing", int(duration * 0.93)),
+            ("stopped", int(duration * 0.97)),
+        ):
+            r = plex.http.get(
+                "/:/timeline", params={**common, "state": state, "time": at}, headers=headers
+            )
+            codes.append(r.status_code)
+            if state == "playing" and not seen:
+                sessions = plex.get("/status/sessions").get("Metadata", [])
+                seen = any(str(m.get("ratingKey")) == key for m in sessions)
+            time.sleep(1)
+    time.sleep(4)
+    out["session"] = {"statuses": codes, "streamed": bool(part), "in_now_playing": seen}
+    out["after_session"] = counts(plex, key)
+    counted = out["after_session"]["views"] > out["before"]["views"]
+    out["session"]["counted"] = counted
+    out["session"]["in_history"] = out["after_session"]["history"] > out["before"]["history"]
+
+    # C: a scrobble, only if the session wasn't counted
+    if not counted:
+        r = plex.http.get(
+            "/:/scrobble", params={"key": key, "identifier": "com.plexapp.plugins.library"}
         )
-        time.sleep(1)
-    time.sleep(3)
-    after = plex.get(f"/library/metadata/{key}").get("Metadata", [{}])[0].get("viewCount", 0)
-    out = {
-        "statuses": codes,
-        "plays_before": before,
-        "plays_after": after,
-        "counted": after > before,
-    }
-    print(f"3. Timeline (playing, halfway, stopped at 95 %): {out}\n")
+        time.sleep(2)
+        out["after_scrobble"] = counts(plex, key)
+        out["scrobble"] = {
+            "status": r.status_code,
+            "counted": out["after_scrobble"]["views"] > out["after_session"]["views"],
+            "in_history": out["after_scrobble"]["history"] > out["after_session"]["history"],
+        }
+    print(f"3. Counting a play: {out}\n")
     return out
 
 
@@ -433,7 +478,7 @@ def main() -> int:
         print("No tracks.")
         return 1
     if args.timeline:
-        print("Warning: this adds one play to one track in your library.")
+        print("Warning: this can add up to two plays to one track in your library.")
         report["timeline"] = timeline_probe(plex, tracks)
         return write_report(report, args.json)
     report["files"] = files_probe(tracks)
