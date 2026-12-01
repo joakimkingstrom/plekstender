@@ -484,6 +484,11 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .tpub .deck .ib { color: rgba(241,239,233,.8); width: 42px; height: 42px; }
 .tpub .deck .ib:hover { background: rgba(255,255,255,.1); color: #fff; }
 .tpub .deck .ib.big { width: 54px; height: 54px; background: #f1efe9; color: #111; }
+.tpub .tsnd { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; margin-top: 2px; padding: 4px 11px 4px 6px; border-radius: 999px; font-size: 12px; color: rgba(241,239,233,.6); border: 1px solid rgba(255,255,255,.14); }
+.tpub .tsnd i { width: 26px; height: 15px; border-radius: 99px; background: rgba(255,255,255,.18); position: relative; transition: background .2s; }
+.tpub .tsnd i::after { content: ''; position: absolute; left: 2px; top: 2px; width: 11px; height: 11px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
+.tpub .tsnd[aria-pressed="true"] { color: #f1efe9; } .tpub .tsnd[aria-pressed="true"] i { background: var(--accent); } .tpub .tsnd[aria-pressed="true"] i::after { transform: translateX(11px); }
+.tpub .tsnd:hover { border-color: rgba(255,255,255,.3); }
 .tpub .nowl { font-size: 13px; color: rgba(241,239,233,.75); } .tpub .nowl b { color: #fff; }
 .tpub .tline { width: 300px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; } .tpub .tline i { display: block; height: 100%; background: #f1efe9; width: 0; }
 /* the note beside it: a piece of paper on the table, in handwriting (the page makes room for it on the right) */
@@ -2439,7 +2444,10 @@ input, textarea { caret-color: var(--accent); }
   const INKS = { black: '#22222a', blue: '#1f3a93', red: '#b3261e', green: '#1e6b45' }
   // The note beside it (not on the case): in handwriting, one of these.
   const HANDS = { caveat: ['Caveat', 'Caveat', 27, 600], marker: ['Permanent Marker', 'Marker', 20, 400], apple: ['Homemade Apple', 'Homemade Apple', 17, 400], indie: ['Indie Flower', 'Indie Flower', 22, 400], shadows: ['Shadows Into Light', 'Shadows Into Light', 24, 400], reenie: ['Reenie Beanie', 'Reenie Beanie', 30, 400] }
-  const TAPE = { msg: 'Ana, these are the songs from the drive up the coast. Side B is for when it rains.\n\nx Sam', font: 'shadows', kind: 'tape', list: 'p3', title: 'For Ana', note: 'winter 2026 · love, Sam', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', pic: 7, tracks: [] }
+  // How the tape sounds (tape-sound.html is the lab for it): the real player runs the music through it.
+  const TAPE_SOUNDS = { chrome: 'A new chrome tape', played: 'Played a lot', loved: 'A well-loved one' }
+  let tapeSoundOn = true // (the listener's switch on the page)
+  const TAPE = { sound: 'played', msg: 'Ana, these are the songs from the drive up the coast. Side B is for when it rains.\n\nx Sam', font: 'shadows', kind: 'tape', list: 'p3', title: 'For Ana', note: 'winter 2026 · love, Sam', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', pic: 7, tracks: [] }
   // What fits: a 90-minute cassette (45 minutes a side), or a 74-minute CD-R.
   const CAP = { tape: 90 * 60, cd: 74 * 60 }
   const plSongs = (pl) => mixQueue(pl.seed, Math.min(pl.count, 40), '')
@@ -2563,8 +2571,10 @@ input, textarea { caret-color: var(--accent); }
       if (!TP.ready) { c.innerHTML = ''; return }
       const w = tapeWhere(), keys = [['rew', ICON.rew, 'Rewind'], ['play', ICON.play, 'Play'], ['stop', ICON.stopSq, 'Stop'], ['ff', ICON.ff, 'Fast forward']]
       c.innerHTML = `<div class="keys">${keys.map(([m, ic, n]) => `<button type="button" class="key ${TP.mode === m ? 'down' : ''}" data-tk="${m}" data-tip="${n}" aria-pressed="${TP.mode === m}">${ic}</button>`).join('')}<button type="button" class="key" data-tk="turn" data-tip="Turn the tape over">${ICON.turn}<span>Side ${TP.side === 'A' ? 'B' : 'A'}</span></button></div>
-        <div class="tline"><i id="tfill"></i></div><div class="nowl" id="tnowl"></div>`
+        <div class="tline"><i id="tfill"></i></div><div class="nowl" id="tnowl"></div>
+        <button type="button" class="tsnd" id="tsnd" aria-pressed="${tapeSoundOn}" data-tip="${tapeSoundOn ? `Sounding like a tape (${TAPE_SOUNDS[TAPE.sound].toLowerCase()}): click for the clean file` : 'The clean file: click to hear it as a tape'}"><i></i>Tape sound</button>`
       c.querySelectorAll('[data-tk]').forEach((b) => (b.onclick = () => (b.dataset.tk === 'turn' ? turnTape() : setTapeMode(b.dataset.tk))))
+      $('tsnd').onclick = () => { tapeSoundOn = !tapeSoundOn; toast(tapeSoundOn ? 'Tape sound: on' : 'Tape sound: off, the clean file'); hideTip(); renderTapeCtl() }
       tapeCtlKey = TP.mode + '|' + (w ? w.i : '-') + '|' + TP.side
       return tapeTick()
     }
@@ -2713,6 +2723,7 @@ input, textarea { caret-color: var(--accent); }
         <div class="fs"><b>A note beside it</b><p class="fine">On a piece of paper next to the ${tape ? 'tape' : 'CD'} when it's opened from the link (not on the case), in the pen's colour. Leave it empty for none.</p>
           <textarea id="tmsg" maxlength="240" rows="4" aria-label="The note">${esc(T.msg)}</textarea>
           <div class="hands" role="radiogroup" aria-label="Its handwriting">${Object.entries(HANDS).map(([k, [fam, name, size, wt]]) => `<button type="button" role="radio" data-thand="${k}" aria-checked="${T.font === k}" data-tip="${name}" style="font-family:'${fam}', cursive;font-size:${Math.round(size * .78)}px;font-weight:${wt};color:${INKS[T.ink]}">Love, Sam</button>`).join('')}</div></div>
+        ${tape ? `<div class="fs"><b>How it sounds</b><p class="fine">The music through a cassette: warmer, a softer top, the pitch drifting a little, hiss under it. Whoever listens can switch it off.</p><div class="segc" data-tseg="sound">${Object.entries(TAPE_SOUNDS).map(([k, n]) => `<button type="button" data-v="${k}" aria-pressed="${T.sound === k}">${n}</button>`).join('')}</div></div>` : ''}
         <div class="fs"><b>The look</b><p class="fine">The same choices as a playlist's picture, and a pen.</p>
           <div class="swl"><span>${tape ? 'Cassette' : 'Disc'}</span>${tape ? sw('shell', Object.fromEntries(Object.entries(SHELLS).map(([k, v]) => [k, v]))) : sw('disc', DISCS)}</div>
           <div class="swl"><span>Paper</span>${sw('paper', PAPERS)}</div><div class="swl"><span>Pen</span>${sw('ink', INKS)}</div>
@@ -2731,7 +2742,7 @@ input, textarea { caret-color: var(--accent); }
   function rerenderMaker(focus) { const top = $('main').scrollTop; $('main').innerHTML = tapeMakerHtml(); $('main').scrollTop = top; if (focus) { const el = $(focus); el?.focus(); el?.setSelectionRange?.(el.value.length, el.value.length) } }
   $('main').addEventListener('click', (e) => {
     if (S.page !== 'tape') return
-    const sg = e.target.closest('[data-tseg] button'); if (sg) { TAPE.kind = sg.dataset.v; fitTape(); return rerenderMaker() }
+    const sg = e.target.closest('[data-tseg] button'); if (sg) { if (sg.parentElement.dataset.tseg === 'sound') { TAPE.sound = sg.dataset.v; return rerenderMaker() } TAPE.kind = sg.dataset.v; fitTape(); return rerenderMaker() }
     const swb = e.target.closest('[data-sw] button'); if (swb) { TAPE[swb.parentElement.dataset.sw] = swb.dataset.v; return rerenderMaker() }
     const hb = e.target.closest('[data-thand]'); if (hb) { TAPE.font = hb.dataset.thand; return rerenderMaker() }
     const pc = e.target.closest('[data-tpic]'); if (pc) { TAPE.pic = pc.dataset.tpic === 'none' ? null : +pc.dataset.tpic; return rerenderMaker() }
