@@ -55,7 +55,7 @@ button { font: inherit; color: inherit; }
 .tune .th button { all: unset; cursor: pointer; color: #888; padding: 0 4px; }
 .tune canvas { display: block; width: 100%; height: 74px; border-bottom: 1px solid #2a2a2e; }
 .tune .rows { padding: 10px 12px 6px; display: grid; grid-template-columns: 78px 1fr 58px; gap: 6px 8px; align-items: center; }
-.tune .rows input { width: 100%; accent-color: #f2ad45; }
+.tune .rows input { width: 100%; --rc: #f2ad45; --rt: #3a3a40; }
 .tune .rows output { text-align: right; color: #fff; font-variant-numeric: tabular-nums; }
 .tune .bt { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 8px; }
 .tune .bt button { all: unset; cursor: pointer; padding: 4px 9px; border: 1px solid #3a3a40; border-radius: 7px; color: #ddd; }
@@ -226,9 +226,9 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .ed .fs:first-child { border-top: 0; padding-top: 0; }
 .ed .fs > b { display: block; font-weight: 600; margin-bottom: 3px; }
 .ed .fs > .fine { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
-.ed input[type=text], .ed select { box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
-.ed input[type=text]:focus, .ed select:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-.ed select { margin-top: 10px; }
+.ed input[type=text] { box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+.ed input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.ed .dd { margin-top: 10px; display: flex; width: 100%; padding: 9px 12px; border-radius: 10px; background: var(--surface); }
 .segc { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
 .segc button { all: unset; cursor: pointer; padding: 6px 12px; border-radius: 9px; font-size: 13px; color: var(--muted); }
 .segc button:hover { color: var(--text); }
@@ -249,7 +249,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .dial { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 4px 14px; margin-bottom: 10px; }
 .dial > span { font-weight: 500; }
 .dial .ends { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); grid-column: 2; margin-top: -4px; }
-.dial input { width: 100%; accent-color: var(--accent); }
+.dial input { width: 100%; }
 .tg { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; padding: 6px 0; }
 .tg input { appearance: none; flex: none; width: 36px; height: 21px; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; transition: background .2s; margin: 1px 0 0; }
 .tg input::after { content: ''; position: absolute; left: 3px; top: 3px; width: 15px; height: 15px; border-radius: 50%; background: #fff; transition: transform .2s var(--ease); }
@@ -283,15 +283,14 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .srow b { display: block; font-weight: 500; }
 .srow .fine { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 .srow .ctl { flex: none; display: flex; align-items: center; gap: 10px; }
-.srow select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
-.srow input[type=range] { width: 170px; accent-color: var(--accent); }
+.srow input[type=range] { width: 170px; }
 .srow output { min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .srow.off > div:first-child, .srow.off .ctl { opacity: .45; pointer-events: none; }
 .srow .tg { padding: 0; }
 .taps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px 16px; }
 .taps label { display: block; cursor: pointer; padding: 12px; border-radius: 12px; border: 1px solid var(--border); }
 .taps label:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.taps input { accent-color: var(--accent); margin: 0 6px 0 0; }
+.taps input { margin: 0 6px 0 0; }
 .taps b { font-weight: 600; } .taps p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .note2 { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
 .note2.warn { color: #e9b65b; }
@@ -311,7 +310,6 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .dlg .qh b { display: block; font-size: 16px; } .dlg .qh span { color: var(--muted); font-size: 12.5px; }
 .dlg p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
 .dlg .srow { padding: 10px 0; border: 0; }
-.dlg select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
 .dlg .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .dlg .linkbox { display: flex; gap: 6px; align-items: center; padding: 5px 5px 5px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
 .dlg .linkbox input { all: unset; flex: 1; min-width: 0; font-size: 13px; font-family: ui-monospace, monospace; color: var(--text); }
@@ -468,7 +466,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .moarx .moarcfg .icon { width: 14px; height: 14px; }
 .moarx button:hover { background: color-mix(in srgb, #fff 16%, transparent); }
 .moarx button:active { transform: scale(.96); }
-.vol { width: 80px; accent-color: var(--text); }
+.vol { width: 80px; --rc: var(--text); }
 
 .np.mini .parts { pointer-events: none; }
 /* the song's progress: one line that runs along the bar's top edge and, in the mini player, wraps round
@@ -559,11 +557,11 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 .moarpop { width: 340px; padding: 14px 14px 12px; }
 .opt { display: flex; gap: 10px; padding: 10px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 8px; cursor: pointer; }
 .opt:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
-.opt input[type=radio] { accent-color: var(--accent); margin-top: 3px; }
+.opt input[type=radio] { margin-top: 3px; }
 .opt b { display: block; font-weight: 600; margin-bottom: 3px; }
 .opt .fine { color: var(--muted); font-size: 12px; }
 .opt .sl { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin: 6px 0 4px; }
-.opt .sl input { flex: 1; accent-color: var(--accent); }
+.opt .sl input { flex: 1; }
 .opt:not(:has(input:checked)) .sl { opacity: .45; }
 .mem { display: flex; align-items: baseline; gap: 8px; color: var(--muted); font-size: 12px; padding: 2px 2px 0; }
 .lnk { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; white-space: nowrap; }
@@ -736,6 +734,50 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 .app.fading :is(.hdr .nav, .hdr .switch, .body > .side, .body > main) { opacity: 0; }
 .toast { position: absolute; z-index: 60; left: 50%; bottom: calc(var(--bar) + 16px); transform: translateX(-50%); background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
+
+/* ---------- the app's own controls: nothing looks like the browser's ---------- */
+/* Dropdowns: a <select> stays (hidden) to hold the value; a button and a themed list stand in for it. */
+select[data-dd] { display: none !important; }
+.dd { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 9px 7px 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; transition: border-color .15s; }
+.dd:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); }
+.dd:focus-visible, .dd[aria-expanded="true"] { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.dd[disabled] { opacity: .5; cursor: default; }
+.dd .v { display: grid; flex: 1; min-width: 0; text-align: left; }
+.dd .v > span { grid-area: 1 / 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd .v > span:not(.cur) { visibility: hidden; } /* every choice in the same spot: the button is as wide as the widest */
+.dd .icon { width: 15px; height: 15px; flex: none; color: var(--muted); transition: transform .2s var(--ease); }
+.dd[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.ddl { position: fixed; z-index: 990; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 5px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.45); font-size: 13px; animation: ddin .16s var(--ease); }
+.ddl.up { animation-name: ddup; }
+@keyframes ddin { from { opacity: 0; transform: translateY(-4px); } }
+@keyframes ddup { from { opacity: 0; transform: translateY(4px); } }
+.ddl [role=option] { display: flex; flex: none; align-items: center; gap: 8px; padding: 7px 10px 7px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ddl [role=option] .ck { width: 15px; height: 15px; flex: none; color: var(--accent); visibility: hidden; }
+.ddl [role=option][aria-selected="true"] .ck { visibility: visible; }
+.ddl [role=option].act { background: var(--surface-2); }
+.ddl [role=option] mark { background: none; color: var(--accent); }
+.ddl.sugg [role=option] { padding-left: 10px; }
+.ddl .none { padding: 7px 10px; color: var(--muted); }
+/* Sliders */
+input[type=range] { -webkit-appearance: none; appearance: none; background: transparent; height: 18px; margin: 0; cursor: pointer; --fill: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--rc, var(--accent)) var(--fill), var(--rt, var(--border)) var(--fill)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--rc, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.4); transition: transform .12s var(--ease); }
+input[type=range]:hover::-webkit-slider-thumb, input[type=range]:active::-webkit-slider-thumb { transform: scale(1.2); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 99px; background: var(--rt, var(--border)); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--rc, var(--accent)); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--rc, var(--accent)); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+/* Radio buttons */
+input[type=radio] { -webkit-appearance: none; appearance: none; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); display: inline-grid; place-items: center; vertical-align: -3px; cursor: pointer; transition: border-color .15s; }
+input[type=radio]::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transform: scale(0); transition: transform .18s var(--ease); }
+input[type=radio]:checked { border-color: var(--accent); }
+input[type=radio]:checked::after { transform: scale(1); }
+input[type=radio]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Focus, selection, the caret and scrollbars in the app's colours too */
+:where(button, a, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); color: inherit; }
+input, textarea { caret-color: var(--accent); }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
 </style>
 </head>
 <body>
@@ -2120,7 +2162,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   function openSettings(tab) { S.stab = tab || (S.mode === 'play' ? 'player' : 'app'); S.page = 'settings'; closeMenu(); apply(); $('main').scrollTop = 0 }
   function settingsHtml() {
     const tab = S.stab, row = (name, fine, ctl, off) => `<div class="srow ${off ? 'off' : ''}"><div><b>${name}</b>${fine ? `<span class="fine">${fine}</span>` : ''}</div><div class="ctl">${ctl}</div></div>`
-    const sel = (k, opts) => `<select data-setk="${k}" aria-label="${k}">${opts.map(([v, l]) => `<option value="${v}" ${String(getSet(k)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+    const SET_NAMES = { quality: 'Quality', lang: 'Language', expiry: 'Links last', bw: 'Bandwidth', rate: 'Plays' }
+    const sel = (k, opts) => `<select data-setk="${k}" aria-label="${SET_NAMES[k] ?? k}">${opts.map(([v, l]) => `<option value="${v}" ${String(getSet(k)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
     const seg = (k, opts) => `<div class="segc" data-setseg="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(getSet(k)) === v}">${l}</button>`).join('')}</div>`
     const tog = (k, label) => `<label class="tg"><input type="checkbox" data-setk="${k}" aria-label="${label}" ${getSet(k) ? 'checked' : ''}></label>`
     const sec = (title, body, admin) => `<section class="ssec"><h3>${title}${admin ? '<span class="admin">Admin</span>' : ''}</h3><div class="scard">${body}</div></section>`
@@ -2324,7 +2367,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   function caseHtml(T, open, where = 'page') {
     const tape = T.kind === 'tape', songs = tapeSongs(), split = tape ? sideSplit(songs) : songs.length
     const short = !tape && songs.length > 11 // (two columns on a CD's card: just the songs' names)
-    const li = (x, i) => `<li data-ti="${i}" title="${esc(x.title)} – ${esc(x.album.artist)}">${esc(x.title)}${short ? '' : ` <span style="opacity:.7">– ${esc(x.album.artist)}</span>`}</li>`
+    const li = (x, i) => `<li data-ti="${i}" data-tip="${esc(x.title)} – ${esc(x.album.artist)}">${esc(x.title)}${short ? '' : ` <span style="opacity:.7">– ${esc(x.album.artist)}</span>`}</li>`
     // The writing gets smaller as the list gets longer, so it all fits on the card (a long CD list: two columns).
     const two = tape || songs.length > 11, half = tape ? split : Math.ceil(songs.length / 2)
     const rows = two ? Math.max(half, songs.length - half) + (tape ? 1 : 0) : songs.length, lh = Math.max(14, Math.min(28, Math.floor(((tape ? 290 : 310) - 34) / rows)))
@@ -2648,6 +2691,109 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (!S.full) { $('full').hidden = true; $('full').innerHTML = '' }
   }
   if (S.view !== 'app') openPub(S.view); else apply()
+  // ---------- the app's own dropdowns and suggestions (nothing of the browser's) ----------
+  // Every <select> gets a button and a themed list (the select stays, hidden, holding the value, and
+  // still fires its change event); an input with a <datalist> gets a themed list of suggestions.
+  const ddl = document.createElement('div'); ddl.className = 'ddl'; ddl.setAttribute('role', 'listbox'); ddl.hidden = true; ddl.id = 'ddl'; document.body.appendChild(ddl)
+  let ddFor = null, ddAct = -1, ddItems = []
+  const ddCheck = sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6).replace('class="icon"', 'class="icon ck"')
+  function ddLabel(sel) { const b = sel.nextElementSibling; if (!b?.classList.contains('dd')) return; b.querySelectorAll('.v > span').forEach((sp, i) => sp.classList.toggle('cur', i === sel.selectedIndex)); b.disabled = sel.disabled }
+  function enhanceSelect(sel) {
+    if (sel.dataset.dd) return; sel.dataset.dd = '1'
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'dd'; b.setAttribute('aria-haspopup', 'listbox'); b.setAttribute('aria-expanded', 'false')
+    if (sel.getAttribute('aria-label')) b.setAttribute('aria-label', sel.getAttribute('aria-label'))
+    b.innerHTML = `<span class="v">${[...sel.options].map((o) => `<span>${esc(o.text)}</span>`).join('')}</span>${ICON.caret}`
+    sel.after(b); ddLabel(sel)
+  }
+  function enhanceList(inp) { if (!inp.getAttribute('list')) return; inp.dataset.sugg = inp.getAttribute('list'); inp.removeAttribute('list'); inp.setAttribute('autocomplete', 'off'); inp.setAttribute('aria-autocomplete', 'list') }
+  function fillRanges(root) { for (const r of root.querySelectorAll?.('input[type=range]') ?? []) rangeFill(r) }
+  function rangeFill(r) { const min = +r.min || 0, max = r.max === '' ? 100 : +r.max; r.style.setProperty('--fill', `${((r.value - min) / (max - min || 1)) * 100}%`) }
+  function enhance(root) { if (!root.querySelectorAll) return; root.querySelectorAll('select:not([data-dd])').forEach(enhanceSelect); root.querySelectorAll('input[list]').forEach(enhanceList); fillRanges(root) }
+  new MutationObserver((ms) => {
+    for (const m of ms) {
+      if (m.type === 'attributes') { if (m.target.tagName === 'SELECT') ddLabel(m.target); else if (m.target.type === 'range') rangeFill(m.target); continue }
+      for (const n of m.addedNodes) if (n.nodeType === 1) { if (n.matches('select')) enhanceSelect(n); else if (n.matches('input[list]')) enhanceList(n); enhance(n) }
+    }
+  }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'value'] })
+  document.addEventListener('input', (e) => { if (e.target.type === 'range') rangeFill(e.target) }, true)
+  document.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT') ddLabel(e.target) }, true)
+
+  function ddPlace(anchor, n) {
+    const r = anchor.getBoundingClientRect(), row = 34, want = Math.min(n, 9) * row + 12
+    const bar = $('np').getBoundingClientRect(), floor = bar.height && bar.top > r.bottom + 120 && bar.top < innerHeight ? bar.top : innerHeight // (not over the play bar)
+    const below = floor - r.bottom - 10, above = r.top - 10, up = below < Math.min(want, 200) && above > below
+    const w = Math.max(r.width, 180), left = r.left + r.width / 2 > innerWidth / 2 ? r.right - w : r.left // (on the right: lined up with its right edge)
+    ddl.style.left = `${Math.max(8, Math.min(left, innerWidth - w - 8))}px`
+    ddl.style.minWidth = `${Math.max(r.width, 180)}px`; ddl.style.maxWidth = `${Math.max(r.width, 360)}px`
+    ddl.style.maxHeight = `${Math.max(120, Math.min(want, up ? above : below))}px`
+    ddl.style.top = up ? '' : `${r.bottom + 5}px`; ddl.style.bottom = up ? `${innerHeight - r.top + 5}px` : ''
+    ddl.classList.toggle('up', up)
+  }
+  function ddActivate(i, scroll = true) {
+    ddAct = i; ddItems.forEach((el, j) => el.classList.toggle('act', j === i))
+    if (scroll && ddItems[i]) ddItems[i].scrollIntoView({ block: 'nearest' })
+    if (ddFor?.btn) ddFor.btn.setAttribute('aria-activedescendant', ddItems[i]?.id ?? '')
+  }
+  function ddClose() { if (!ddFor) return; ddFor.btn?.setAttribute('aria-expanded', 'false'); ddFor.inp?.setAttribute('aria-expanded', 'false'); ddl.hidden = true; ddFor = null; ddItems = [] }
+  function ddOpenSelect(btn) {
+    const sel = btn.previousElementSibling; if (sel.disabled) return
+    if (ddFor?.btn === btn) return ddClose()
+    ddClose(); ddFor = { btn, sel }; ddl.className = 'ddl'
+    ddl.innerHTML = [...sel.options].map((o, i) => `<div role="option" id="ddo-${i}" data-i="${i}" aria-selected="${i === sel.selectedIndex}">${ddCheck}<span>${esc(o.text)}</span></div>`).join('')
+    ddItems = [...ddl.children]; ddl.hidden = false; btn.setAttribute('aria-expanded', 'true'); ddPlace(btn, ddItems.length); ddActivate(Math.max(0, sel.selectedIndex))
+  }
+  function ddPick(i) {
+    if (!ddFor) return
+    if (ddFor.sel) { const { sel, btn } = ddFor; ddClose(); btn.focus(); if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event('change', { bubbles: true })) } return }
+    const { inp } = ddFor, v = ddItems[i]?.dataset.v; ddClose(); if (v == null) return
+    inp.value = v; inp.dispatchEvent(new Event('input', { bubbles: true }))
+  }
+  function ddSuggest(inp) {
+    const list = document.getElementById(inp.dataset.sugg); if (!list) return ddClose()
+    const q = inp.value.trim().toLowerCase(), all = [...list.options].map((o) => o.value)
+    const hits = all.filter((v) => !q || v.toLowerCase().includes(q)).slice(0, 8)
+    if (!hits.length) return ddClose()
+    ddFor = { inp }; ddl.className = 'ddl sugg'
+    const mark = (v) => { if (!q) return esc(v); const i = v.toLowerCase().indexOf(q); return esc(v.slice(0, i)) + `<mark>${esc(v.slice(i, i + q.length))}</mark>` + esc(v.slice(i + q.length)) }
+    ddl.innerHTML = hits.map((v, i) => `<div role="option" id="ddo-${i}" data-i="${i}" data-v="${esc(v)}"><span>${mark(v)}</span></div>`).join('')
+    ddItems = [...ddl.children]; ddl.hidden = false; inp.setAttribute('aria-expanded', 'true'); ddPlace(inp.closest('.chipbox') ?? inp, ddItems.length); ddActivate(q ? 0 : -1)
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('.dd'); if (b) return ddOpenSelect(b)
+    const inp = e.target.closest?.('input[data-sugg]'); if (inp && ddFor?.inp !== inp) return ddSuggest(inp)
+  })
+  ddl.addEventListener('pointerdown', (e) => e.preventDefault()) // (the input keeps its focus)
+  ddl.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) ddPick(+o.dataset.i) })
+  ddl.addEventListener('pointermove', (e) => { const o = e.target.closest('[role=option]'); if (o && +o.dataset.i !== ddAct) ddActivate(+o.dataset.i, false) })
+  document.addEventListener('pointerdown', (e) => { if (ddFor && !ddl.contains(e.target) && e.target !== ddFor.btn && !ddFor.btn?.contains(e.target) && e.target !== ddFor.inp) ddClose() }, true)
+  document.addEventListener('input', (e) => { if (e.target.dataset?.sugg) ddSuggest(e.target) })
+  document.addEventListener('focusout', (e) => { if (ddFor?.inp && e.target === ddFor.inp) ddClose() })
+  addEventListener('resize', ddClose)
+  document.addEventListener('scroll', (e) => { // the list goes along with its field, and closes once that's out of sight
+    if (!ddFor || ddl.contains(e.target)) return
+    const a = ddFor.btn ?? ddFor.inp.closest('.chipbox') ?? ddFor.inp, r = a.getBoundingClientRect(), box = (e.target.getBoundingClientRect?.() ?? { top: 0, bottom: innerHeight })
+    if (r.bottom < box.top || r.top > box.bottom) return ddClose()
+    ddPlace(a, ddItems.length)
+  }, true)
+  document.addEventListener('keydown', (e) => {
+    const b = e.target.closest?.('.dd'), inp = e.target.dataset?.sugg ? e.target : null
+    if (!b && !inp) return
+    const open = ddFor && (ddFor.btn === b || ddFor.inp === inp), n = ddItems.length
+    if (!open) {
+      if (b && ['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(e.key)) { e.preventDefault(); ddOpenSelect(b) }
+      if (inp && e.key === 'ArrowDown') { e.preventDefault(); ddSuggest(inp) }
+      return
+    }
+    if (e.key === 'ArrowDown') { e.preventDefault(); ddActivate(Math.min(n - 1, ddAct + 1)) }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); ddActivate(Math.max(0, ddAct - 1)) }
+    else if (e.key === 'Home' && b) { e.preventDefault(); ddActivate(0) }
+    else if (e.key === 'End' && b) { e.preventDefault(); ddActivate(n - 1) }
+    else if ((e.key === 'Enter' || (e.key === ' ' && b)) && ddAct >= 0) { e.preventDefault(); e.stopPropagation(); ddPick(ddAct) }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ddClose(); (b ?? inp).focus() }
+    else if (e.key === 'Tab') ddClose()
+    else if (b && e.key.length === 1) { const k = e.key.toLowerCase(), j = ddItems.findIndex((el, i) => i > ddAct && el.textContent.trim().toLowerCase().startsWith(k)); const f = j >= 0 ? j : ddItems.findIndex((el) => el.textContent.trim().toLowerCase().startsWith(k)); if (f >= 0) ddActivate(f) }
+  }, true)
+  enhance(document.body)
 })()
 </script>
 </body>
