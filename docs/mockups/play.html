@@ -977,14 +977,16 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   })
 
   // ---------- the queue: a popover, or pinned to the side ----------
-  let qOpenedAt = 0
-  function anchorQueue() { for (const id of ['path', 'moarpop']) $(id).hidden = true; $('queue').hidden = false; qOpenedAt = performance.now(); renderQueue() }
-  $('qbtn').onclick = () => {
+  function anchorQueue() { for (const id of ['path', 'moarpop']) $(id).hidden = true; $('queue').hidden = false; renderQueue() }
+  // A click opens (or closes) the popover; a double-click pins it to the side. (The browser's own
+  // double-click, so it goes by the system's double-click speed; a double-click's second click is left to it.)
+  $('qbtn').onclick = (e) => {
+    if (e.detail > 1) return
     if (S.qpin) return setPin(false)
     const q = $('queue')
-    if (!q.hidden && performance.now() - qOpenedAt < 350) return setPin(true) // the second click of a double-click
     if (q.hidden) anchorQueue(); else q.hidden = true
   }
+  $('qbtn').ondblclick = () => setPin(true)
   function setPin(v) { S.qpin = v; $('queue').hidden = true; $('qside').classList.toggle('on', v); renderMock(); renderNow() }
   // Like Plexamp: the next dozen or so, and what's played (faded, above it) to go back to; an album shows all of it.
   const AHEAD = 12
@@ -1221,8 +1223,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   // ---------- About and lyrics beside the page (both modes) ----------
   // Opened from the bar; it closes itself after 30 seconds (held while the pointer is on it) unless
   // it's pinned (its pin, or a double-click on the bar's button). A pinned queue sits to its left.
-  let infoKey = '', iOpenedAt = 0
-  function setInfo(v) { if (v === 'open') iOpenedAt = performance.now(); S.info = v; renderMock(); renderInfo(); tick() }
+  let infoKey = ''
+  function setInfo(v) { S.info = v; renderMock(); renderInfo(); tick() }
   function renderInfo() {
     const on = S.info !== 'off' && S.np !== 'off', b = $('ibtn')
     $('iside').classList.toggle('on', on); b.classList.toggle('on', on)
@@ -1238,10 +1240,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (k === infoKey) return
     infoKey = k; $('iflag').style.backgroundImage = flagCss(n); $('ibody').innerHTML = panelHtml(tab, n); $('ibody').scrollTop = 0
   }
-  $('ibtn').onclick = () => {
-    if (S.info === 'open' && performance.now() - iOpenedAt < 350) return setInfo('pin') // the second click of a double-click
-    setInfo(S.info === 'off' ? 'open' : 'off')
-  }
+  $('ibtn').onclick = (e) => { if (e.detail <= 1) setInfo(S.info === 'off' ? 'open' : 'off') } // (as the queue's: a double-click pins it)
+  $('ibtn').ondblclick = () => setInfo('pin')
   $('itimer').addEventListener('animationend', () => { if (S.info === 'open') setInfo('off') })
   $('iin').addEventListener('click', (e) => {
     const tb = e.target.closest('[data-itab]'); if (tb) { S.itab = tb.dataset.itab; renderInfo(); return tick() }
