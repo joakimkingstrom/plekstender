@@ -192,16 +192,16 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .qi:not([data-i]) { cursor: default; }
 .qmore { color: var(--muted); font-size: 12px; padding: 8px 6px 2px; }
 .by { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
-.qside { flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; }
-.qside.on { width: 340px; border-left-color: var(--border); }
-.qin { position: relative; width: 340px; height: 100%; overflow: auto; padding: 16px 12px calc(var(--bar) + 16px); }
+.qside { position: relative; flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; }
+.qside.on { width: var(--qw, 340px); border-left-color: var(--border); }
+.qin { position: relative; width: var(--qw, 340px); height: 100%; overflow: auto; padding: 16px 12px calc(var(--bar) + 16px); }
 .qin h4 { margin: -16px 2px 8px 6px; padding: 16px 0 8px; position: sticky; top: -16px; z-index: 1; background: var(--bg); }
 /* About and lyrics beside the page (in both modes): it closes after 30 seconds (the line along its top
    runs down; the pointer on it holds it) unless it's pinned. A pinned queue sits to its left. */
-.iside { --ink: 244 242 236; --inv: #111; flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; color: rgb(var(--ink)); }
+.iside { --ink: 244 242 236; --inv: #111; position: relative; flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; color: rgb(var(--ink)); }
 :root[data-theme="light"] .iside { --ink: 28 28 32; --inv: #fff; }
-.iside.on { width: 380px; border-left-color: var(--border); }
-.iin { position: relative; width: 380px; height: 100%; display: flex; flex-direction: column; }
+.iside.on { width: var(--iw, 380px); border-left-color: var(--border); }
+.iin { position: relative; width: var(--iw, 380px); height: 100%; display: flex; flex-direction: column; }
 .iin .tabs { padding: 14px 10px 6px 16px; align-items: center; }
 .iin .tabs .sp { flex: 1; }
 .iin .tabs .ib { width: 30px; height: 30px; color: rgb(var(--ink) / .6); }
@@ -215,6 +215,13 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .iin[data-tab="lyrics"] .flag { opacity: 0; }
 .iin .timer { position: absolute; z-index: 2; top: 0; left: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; animation: itimer 30s linear forwards !important; }
 .iside:hover .timer { animation-play-state: paused; }
+/* the sidebars' widths (the queue, About and lyrics, and that panel in now playing): drag the left edge */
+.sizer { position: absolute; z-index: 6; top: 0; bottom: 0; left: 0; width: 9px; cursor: col-resize; touch-action: none; }
+.sizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 3px; background: var(--accent); opacity: 0; transition: opacity .15s; }
+.sizer:hover::after, .sizer:focus-visible::after, .sizer.on::after { opacity: .85; }
+.sizer:focus-visible { outline: none; }
+body.sizing, body.sizing * { cursor: col-resize !important; user-select: none; }
+body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important; }
 @keyframes itimer { to { transform: scaleX(0); } }
 .path { display: grid; grid-template-columns: 16px 1fr; gap: 4px 10px; }
 .pathpop { width: 330px; padding: 14px 16px; }
@@ -418,8 +425,8 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   <div class="body">
     <aside class="side" id="side"></aside>
     <main id="main"></main>
-    <aside class="qside" id="qside" aria-label="Queue"><div class="qin" id="qin"></div></aside>
-    <aside class="iside" id="iside" aria-label="About and lyrics"><div class="iin" id="iin"><div class="timer" id="itimer"></div><div class="flag" id="iflag"></div><div class="tabs" id="itabs" role="tablist"></div><div class="pbody" id="ibody"></div></div></aside>
+    <aside class="qside" id="qside" aria-label="Queue"><div class="sizer" data-size="q" role="separator" aria-orientation="vertical" aria-label="The queue's width" tabindex="0" data-tip="Drag to resize (double-click: as it was)"></div><div class="qin" id="qin"></div></aside>
+    <aside class="iside" id="iside" aria-label="About and lyrics"><div class="sizer" data-size="i" role="separator" aria-orientation="vertical" aria-label="The width of About and lyrics" tabindex="0" data-tip="Drag to resize (double-click: as it was)"></div><div class="iin" id="iin"><div class="timer" id="itimer"></div><div class="flag" id="iflag"></div><div class="tabs" id="itabs" role="tablist"></div><div class="pbody" id="ibody"></div></div></aside>
   </div>
 
   <div class="np" id="np" role="region" aria-label="Now playing">
@@ -1036,7 +1043,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
           <div class="next" id="fnextline"></div>
         </div>
       </div>
-      <aside class="panel" id="panel" aria-label="About and lyrics"><div class="flag" id="flag"></div>
+      <aside class="panel" id="panel" aria-label="About and lyrics"><div class="sizer" data-size="p" role="separator" aria-orientation="vertical" aria-label="The width of About and lyrics" tabindex="0" data-tip="Drag to resize (double-click: as it was)"></div><div class="flag" id="flag"></div>
         <div class="tabs" role="tablist"><button type="button" role="tab" data-tab="about">About</button><button type="button" role="tab" data-tab="lyrics">Lyrics</button></div>
         <div class="pbody" id="pbody"></div>
       </aside>
@@ -1291,6 +1298,37 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
       else if (S.info === 'open') setInfo('off')
     }
     if (e.key === ' ' && e.target === document.body) { e.preventDefault(); playing = !playing; renderNow() }
+  })
+
+  // ---------- the sidebars' widths ----------
+  // Drag a sidebar's left edge (or focus it and use the arrow keys); a double-click puts it back. Kept per browser.
+  const WIDTHS = JSON.parse(localStorage.getItem('play-mock-widths') || '{}')
+  const SIZERS = {
+    q: { box: () => $('qside'), v: '--qw', min: 260, max: () => 560 },
+    i: { box: () => $('iside'), v: '--iw', min: 300, max: () => 620 },
+    p: { box: () => $('full'), v: '--pw', min: 320, max: () => Math.min(760, innerWidth * .6), now: () => $('panel').offsetWidth },
+  }
+  function setWidth(k, w) {
+    const z = SIZERS[k]
+    if (w == null) { delete WIDTHS[k]; z.box().style.removeProperty(z.v) }
+    else { WIDTHS[k] = Math.round(Math.max(z.min, Math.min(z.max(), w))); z.box().style.setProperty(z.v, WIDTHS[k] + 'px') }
+    localStorage.setItem('play-mock-widths', JSON.stringify(WIDTHS))
+  }
+  for (const k in WIDTHS) setWidth(k, WIDTHS[k])
+  const widthNow = (k) => (SIZERS[k].now ? SIZERS[k].now() : SIZERS[k].box().offsetWidth)
+  document.addEventListener('pointerdown', (e) => { // (first, so a drag here isn't a swipe in now playing)
+    const h = e.target.closest?.('.sizer'); if (!h || e.button !== 0) return
+    e.preventDefault(); e.stopPropagation(); hideTip()
+    const k = h.dataset.size, x0 = e.clientX, w0 = widthNow(k)
+    h.setPointerCapture(e.pointerId); h.classList.add('on'); document.body.classList.add('sizing')
+    const move = (ev) => setWidth(k, w0 + x0 - ev.clientX)
+    const up = () => { h.classList.remove('on'); document.body.classList.remove('sizing'); for (const [t, f] of [['pointermove', move], ['pointerup', up], ['pointercancel', up]]) h.removeEventListener(t, f) }
+    h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up)
+  }, true)
+  document.addEventListener('dblclick', (e) => { const h = e.target.closest?.('.sizer'); if (h) setWidth(h.dataset.size, null) })
+  document.addEventListener('keydown', (e) => {
+    const h = e.target.closest?.('.sizer'); if (!h || !['ArrowLeft', 'ArrowRight'].includes(e.key)) return
+    e.preventDefault(); setWidth(h.dataset.size, widthNow(h.dataset.size) + (e.key === 'ArrowLeft' ? 24 : -24))
   })
 
   let toastTimer
