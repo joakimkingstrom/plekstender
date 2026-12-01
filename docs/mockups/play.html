@@ -332,6 +332,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .case { --w: 280px; --h: 440px; position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); cursor: pointer; }
 .case.cd { --w: 350px; --h: 310px; }
+.tpub .case.cd { zoom: 1.62; } /* (to the tape's scale, 4 px a millimetre: a jewel case is 142 × 125 mm) */
 .case:not(.open):hover { transform: translateY(-4px); }
 .case.open { transform: translateX(calc(var(--w) / 2)) rotateX(14deg); cursor: default; }
 .case .lid { position: absolute; inset: 0; z-index: 2; transform-origin: left center; transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); }
