@@ -2561,7 +2561,7 @@ input, textarea { caret-color: var(--accent); }
   // ---------- the tape deck ----------
   // Where the tape is, on the side that's up (0 to 45 minutes). Turning it over: where side A
   // stopped is where side B starts, as on a real one.
-  const TP = { side: 'A', pos: 0, mode: 'stop', ready: false }
+  const TP = { side: 'A', pos: 0, mode: 'stop', ready: false, ending: false }
   let tapeCtlKey = ''
   ICON.ff = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M2 6l9.5 6L2 18zM12 6l9.5 6L12 18z"/></svg>'
   ICON.rew = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M22 6l-9.5 6 9.5 6zM12 6l-9.5 6 9.5 6z"/></svg>'
@@ -2574,16 +2574,24 @@ input, textarea { caret-color: var(--accent); }
     const v = { play: 1, ff: WIND, rew: -WIND }[TP.mode]; if (!v) return
     TP.pos = Math.max(0, Math.min(SIDE_LEN, TP.pos + v * .25))
     const w = tapeWhere(); if (w) { at = w.i; t = w.t }
-    if ((v > 0 && TP.pos >= SIDE_LEN) || (v < 0 && TP.pos <= 0)) return setTapeMode('stop', true) // the end (or the start): the deck stops itself
+    if ((v > 0 && TP.pos >= SIDE_LEN) || (v < 0 && TP.pos <= 0)) return tapeEnd() // the end (or the start): the deck stops itself
     windPitch(TP.pos / SIDE_LEN)
     const key = TP.mode + '|' + (w ? w.i : '-') + '|' + TP.side
     if (key !== tapeCtlKey) renderTapePage(); else tapeTick()
   }
-  function setTapeMode(m, auto) {
+  let endTimer = 0
+  function tapeEnd() {
+    if (TP.ending) return
+    if (TP.mode === 'play') return setTapeMode('stop', true)
+    TP.ending = true; windStrain(); $('tpub').classList.remove('m-ff', 'm-rew') // (the tape's tight: the reels stop, the motor groans against it, then gives up)
+    endTimer = setTimeout(() => { TP.ending = false; endClunk(); windStop(true); setTapeMode('stop', true, true) }, 2400)
+  }
+  function setTapeMode(m, auto, silent) {
+    clearTimeout(endTimer); TP.ending = false
     if (!auto && TP.mode === m && (m === 'ff' || m === 'rew')) m = 'stop' // (pressing a winding key again stops it)
     if (!auto && m === 'play' && TP.pos >= SIDE_LEN - .5) { toast(`The end of side ${TP.side}: turn the tape over`); return }
     if (!auto && TP.mode === m) return
-    TP.mode = m; keyClunk(auto ? .6 : 1)
+    TP.mode = m; if (!silent) keyClunk(auto ? .6 : 1)
     if (m === 'ff' || m === 'rew') windStart(m); else windStop()
     const box = $('tpub'); box.classList.remove('m-play', 'm-ff', 'm-rew'); if (m !== 'stop') box.classList.add('m-' + m)
     renderTapePage()
@@ -2616,22 +2624,26 @@ input, textarea { caret-color: var(--accent); }
   }
   function burst(a, t0, freq, q, gain, dur) { const n = a.createBufferSource(); n.buffer = noise; const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = a.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); n.connect(f).connect(g).connect(a.destination); n.start(t0, Math.random()); n.stop(t0 + dur + .02) }
   function thud(a, t0, from, to, gain, dur) { const o = a.createOscillator(); o.frequency.setValueAtTime(from, t0); o.frequency.exponentialRampToValueAtTime(to, t0 + dur); const g = a.createGain(); g.gain.setValueAtTime(gain, t0); g.gain.exponentialRampToValueAtTime(.0008, t0 + dur); o.connect(g).connect(a.destination); o.start(t0); o.stop(t0 + dur + .02) }
-  function keyClunk(k = 1) { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 2200, 3, .32 * k, .035); thud(a, t0, 150, 55, .3 * k, .12); burst(a, t0 + .045, 900, 4, .12 * k, .05) } // a key going down, and the mechanism catching
+  function keyClunk(k = 1) { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 4200, 2, .3 * k, .02); burst(a, t0, 1600, 1.5, .2 * k, .03); thud(a, t0, 400, 200, .15 * k, .05); burst(a, t0 + .015, 2600, 2, .28 * k, .03); thud(a, t0 + .015, 300, 120, .15 * k, .06) } // a key going down: a short, bright double click
   function plasticClick() { const a = audio(), t0 = a.currentTime + .005; burst(a, t0, 3400, 5, .22, .025); burst(a, t0 + .03, 2600, 6, .12, .03) }
   function windStart(dir) {
     windStop(true)
-    const a = audio(), t0 = a.currentTime, out = a.createGain(); out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.16, t0 + .35); out.connect(a.destination)
-    const n = a.createBufferSource(); n.buffer = noise; n.loop = true; const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 1.1; n.connect(bp).connect(out) // the tape rushing past
-    const m = a.createOscillator(); m.type = 'sawtooth'; m.frequency.setValueAtTime(25, t0); const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; const mg = a.createGain(); mg.gain.value = .45; m.connect(lp).connect(mg).connect(out) // the motor, spinning up
-    const wh = a.createOscillator(); wh.type = 'sine'; const wg = a.createGain(); wg.gain.value = .05; wh.connect(wg).connect(out) // a thin whine that rises as the reel fills
-    n.start(); m.start(); wh.start()
-    wind = { a, out, n, m, wh, bp, dir }; windPitch(TP.pos / SIDE_LEN, .45)
+    const a = audio(), t0 = a.currentTime, g = (v) => { const x = a.createGain(); x.gain.value = v; return x }, f = (type, freq, q) => { const x = a.createBiquadFilter(); x.type = type; x.frequency.value = freq; if (q) x.Q.value = q; return x }
+    const out = g(0); out.gain.setValueAtTime(0, t0); out.gain.linearRampToValueAtTime(.34, t0 + .08); out.gain.setTargetAtTime(.17, t0 + .3, .45); out.connect(a.destination)
+    const am = g(1); am.connect(out) // (pulsed by the chatter and the wobble)
+    const m = a.createOscillator(); m.type = 'sawtooth'; m.frequency.setValueAtTime(110, t0); m.frequency.exponentialRampToValueAtTime(165, t0 + .3)
+    const body = f('bandpass', 520, .8), bg = g(.55); m.connect(body).connect(bg).connect(am)
+    const r1 = f('bandpass', 990, 4), r1g = g(.5); m.connect(r1).connect(r1g).connect(am)
+    const r2 = f('bandpass', 1750, 8), r2g = g(.45); m.connect(r2).connect(r2g).connect(am)
+    const n = a.createBufferSource(); n.buffer = noise; n.loop = true
+    const hs = f('bandpass', 2300, .9), hsg = g(.05); n.connect(hs).connect(hsg).connect(am)
+    const rb = f('lowpass', 110), rbg = g(.35); n.connect(rb).connect(rbg).connect(am)
+    const ch = a.createOscillator(); ch.frequency.value = 34; const chg = g(.22); ch.connect(chg).connect(am.gain)
+    const wb = a.createOscillator(); wb.frequency.value = 6.2; const wbg = g(.12); wb.connect(wbg).connect(am.gain)
+    for (const x of [m, n, ch, wb]) x.start()
+    wind = { a, out, m, body, chg, hsg, r1g, r2g, nodes: [m, n, ch, wb], dir }
   }
-  function windPitch(f, ramp = .2) { // the full reel turns slower and the empty one faster: the sound shifts as it winds
-    if (!wind) return
-    const s = wind.dir === 'ff' ? f : 1 - f, t0 = wind.a.currentTime
-    wind.m.frequency.setTargetAtTime(70 + 55 * s, t0, ramp); wind.wh.frequency.setTargetAtTime(1400 + 1300 * s, t0, ramp); wind.bp.frequency.setTargetAtTime(600 + 500 * s, t0, ramp)
-  }
+  function windPitch(f) { if (wind) wind.m.frequency.setTargetAtTime(162 + 6 * (wind.dir === 'ff' ? f : 1 - f), wind.a.currentTime, .6) } // (steady: it hardly changes)
   function windStop(quick) {
     if (!wind) return
     const w = wind, t0 = w.a.currentTime; wind = null
@@ -2641,6 +2653,10 @@ input, textarea { caret-color: var(--accent); }
   }
   // Making one
   function openTapeMaker(ref, kind) {
+  // Winding, as a cassette player rewinds: a quiet, steady motor hum (about 165 Hz, with overtones near 520,
+  // 990 and 1750 Hz), the gears chattering (34 Hz) and the reels wobbling (6 Hz), a little hiss and rumble.
+  // It spins up a touch louder, then settles; the pitch barely changes. At the end of the tape it pulls
+  // tight and the motor groans against it, lower and louder, until the key pops up with a heavy clunk.
     const id = ref.split(':')[1], pl = PLAYLISTS.find((x) => x.id === id)
     if (TAPE.list !== id) { TAPE.list = id; TAPE.title = pl.name; TAPE.tracks = fillFor(pl, kind) }
     TAPE.kind = kind; fitTape(); closeMenu(); S.mode = 'play'; S.page = 'tape'; apply(); $('main').scrollTop = 0
@@ -2662,6 +2678,16 @@ input, textarea { caret-color: var(--accent); }
           <div class="swl" style="align-items:start"><span>Picture</span><div class="pics"><button type="button" data-tpic="none" aria-pressed="${T.pic == null}" style="display:grid;place-items:center;background:${PAPERS[T.paper]};color:${INKS[T.ink]};font-size:12px">None</button>${[7, 19, 31, 44, 58].map((sd) => `<button type="button" data-tpic="${sd}" aria-pressed="${T.pic === sd}"><img src="${artFor(sd, '', '')}" alt=""></button>`).join('')}</div></div></div>
         <div class="fs"><b>The songs</b><p class="fine">${rest.length ? `${esc(pl.name)} has ${pl.count} songs: as many as fit are on it. Take some off to put others on.` : `All of ${esc(pl.name)}.`}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}</p>
           <div class="tsongs">${songs.map(row).join('')}</div>
+  function windStrain() { // the end of the tape: it pulls tight, the motor groans against it
+    if (!wind) return
+    const w = wind, t0 = w.a.currentTime
+    w.out.gain.cancelScheduledValues(t0); w.out.gain.setValueAtTime(w.out.gain.value, t0); w.out.gain.linearRampToValueAtTime(.42, t0 + .12)
+    w.m.frequency.cancelScheduledValues(t0); w.m.frequency.setTargetAtTime(78, t0, .08)
+    w.body.frequency.setTargetAtTime(400, t0, .1); w.body.Q.setTargetAtTime(2.2, t0, .1)
+    for (const x of [w.chg, w.hsg, w.r2g]) x.gain.setTargetAtTime(0, t0, .06)
+    w.r1g.gain.setTargetAtTime(.15, t0, .1)
+  }
+  function endClunk() { const a = audio(), t0 = a.currentTime + .005; thud(a, t0, 140, 50, .45, .16); burst(a, t0, 2300, 2, .35, .03); burst(a, t0 + .015, 4200, 3, .22, .025); thud(a, t0 + .015, 260, 90, .25, .08); burst(a, t0 + .05, 900, 3, .12, .05) } // the key popping up
           <div class="tsum"><span>${songs.length} songs · ${mm(room)} left${tape ? ' on side B' : ''}</span><span>${tape ? `<span class="${secA > SIDE_LEN ? 'warn' : ''}">Side A ${mm(secA)}</span> · <span class="${secB > SIDE_LEN ? 'warn' : ''}">Side B ${mm(secB)}</span> of 45:00 each${secA > SIDE_LEN || secB > SIDE_LEN ? ' (a side runs over: take a song off)' : ''}` : `${mm(secs(songs))} of 74:00`}</span></div>
           ${rest.length ? `<div style="display:flex;gap:8px;margin-top:10px"><select id="tadd" aria-label="A song to put on">${rest.map((x) => `<option value="${x.key}">${esc(x.title)} · ${esc(x.album.artist)}</option>`).join('')}</select><button class="btn" type="button" data-tadd style="margin-top:10px">${ICON.plus} Put it on</button></div>` : ''}</div>
         <div class="foot"><span class="sp"></span><button class="btn" type="button" data-page="playlists">Cancel</button><button class="btn primary" type="button" data-tlink>${ICON.share} Make the link</button></div>
