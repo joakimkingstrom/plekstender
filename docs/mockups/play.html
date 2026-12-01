@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!--
-  Mockup of Play mode, the Plex client (private/plan-2026-11-30.md, phase 0), part 1: the shell,
-  the now-playing bar, the mini player (S / M / L) and the now-playing view (the cover that flips
-  to its track list; the side panel with About and Lyrics; the cover left or right).
+  Mockup of Play mode, the Plex client (private/plan-2026-11-30.md, phase 0), part 1: the shell
+  (Play and Explore, fading between them), the now-playing bar (its progress along the top edge),
+  the mini player (S / M / L), and the now-playing view (the cover that turns over to its track
+  list; the side panel with About and Lyrics; the cover left or right).
   Open this file in a browser. Made-up music; covers are drawn on canvases; nothing plays,
-  the time just runs. The strip at the top switches states, and the tuning box (draggable) sets
-  how the bar stretches into the mini player and back; neither is part of the design.
+  the time just runs. The strip at the top switches states (an album, a playlist, a radio, or a
+  radio that can't be skipped), and the tuning box (draggable) sets how the bar changes shape
+  into the mini player and back; neither is part of the design.
   Part 2 (to come): the music home with widgets, the sidebar, the quick-actions menu, the
   radio station editor, sharing, the mix tape and CD, the Settings tabs.
-  A link can open a state: #mode=play&np=m&full=1&side=back&panel=lyrics&theme=light&from=radio&cover=right
+  A link can open a state: #mode=play&np=m&full=1&side=back&panel=lyrics&theme=light&from=noskip&cover=right
 -->
 <title>Play mode mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -101,12 +103,13 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
-.np .npbg { position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
+.np .npclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
+.np .npbg { position: absolute; inset: 0; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
 .np .cover { position: absolute; left: 10px; top: 10px; width: 56px; height: 56px; border-radius: 5px; overflow: hidden; cursor: pointer; }
 .np .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .np .cover .over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; opacity: 0; transition: opacity .15s; }
 .np:not(.mini) .cover:hover .over { opacity: 1; }
-.np .parts { position: absolute; top: 0; bottom: 0; left: 78px; right: 0; display: grid; grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.5fr) minmax(250px, 1fr); align-items: center; gap: 16px; padding-right: 14px; }
+.np .parts { position: absolute; top: 0; height: var(--bar); left: 78px; width: calc(100% - 78px); display: grid; grid-template-columns: minmax(220px, 1fr) minmax(320px, 1.5fr) minmax(250px, 1fr); align-items: center; gap: 16px; padding-right: 14px; }
 .np .info { min-width: 0; display: flex; align-items: center; gap: 10px; }
 .np .info .txt { min-width: 0; }
 .np .info .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -119,6 +122,8 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .ib.on { color: var(--accent); }
 .ib.big { width: 40px; height: 40px; background: var(--text); color: var(--bg); }
 .ib.big:hover { background: var(--text); transform: scale(1.05); }
+.ib[aria-disabled="true"] { opacity: .35; cursor: default; }
+.ib[aria-disabled="true"]:hover { background: none; color: var(--muted); }
 .ib.sm { width: 26px; height: 26px; } .ib.sm .icon { width: 15px; height: 15px; }
 .ib:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .prog { display: flex; align-items: center; gap: 8px; width: 100%; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -139,6 +144,17 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .vol { width: 80px; accent-color: var(--text); }
 
 .np.mini .parts { pointer-events: none; }
+/* the song's progress, along the top edge of the bar: it grows (upwards) under the pointer, with the times */
+.bprog { position: absolute; z-index: 3; left: 0; top: -7px; width: 100%; height: 14px; cursor: pointer; }
+.bprog .bline { position: absolute; left: 0; right: 0; top: 6px; height: 3px; background: color-mix(in srgb, var(--text) 14%, transparent); transition: top .15s var(--ease), height .15s var(--ease); }
+.bprog .bline i { position: absolute; inset: 0 auto 0 0; background: var(--accent); }
+.bprog .bline b { position: absolute; top: 50%; width: 13px; height: 13px; border-radius: 50%; background: var(--accent); transform: translate(-50%, -50%); opacity: 0; transition: opacity .15s; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.bprog:not(.locked):hover .bline { top: 0; height: 9px; }
+.bprog:not(.locked):hover .bline b { opacity: 1; }
+.bprog .bt { position: absolute; bottom: calc(100% + 6px); font-size: 11px; padding: 1px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-variant-numeric: tabular-nums; opacity: 0; pointer-events: none; transition: opacity .15s; }
+.bprog .bt.l { left: 8px; } .bprog .bt.r { right: 8px; } .bprog .bt.at { transform: translateX(-50%); color: var(--accent); }
+.bprog:hover .bt.l, .bprog:hover .bt.r, .bprog:not(.locked):hover .bt.at { opacity: 1; }
+.bprog.locked { cursor: default; }
 .np .mini-ctl { position: absolute; display: grid; place-items: center; opacity: 0; pointer-events: none; transition: opacity .15s; background: rgba(0,0,0,.4); }
 .np.mini:hover .mini-ctl { opacity: 1; pointer-events: auto; }
 .mini-ctl .pp { all: unset; cursor: pointer; width: 44%; aspect-ratio: 1; max-width: 56px; border-radius: 50%; background: rgba(255,255,255,.92); color: #111; display: grid; place-items: center; }
@@ -160,6 +176,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .qi .t { font-size: 13px; font-weight: 500; }
 .qi .s { font-size: 12px; color: var(--muted); }
 .qi.now .t { color: var(--accent); }
+.pills { margin-left: auto; display: flex; gap: 4px; flex: none; }
+.qi.past { opacity: .5; }
+.qi:not([data-i]) { cursor: default; }
+.qmore { color: var(--muted); font-size: 12px; padding: 8px 6px 2px; }
 .by { margin-left: auto; flex: none; font-size: 10px; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; }
 .qside { flex: none; width: 0; overflow: hidden; border-left: 1px solid transparent; transition: width .45s var(--ease), border-color .45s; }
 .qside.on { width: 340px; border-left-color: var(--border); }
@@ -253,6 +273,8 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .qlist li .tt b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qlist li .tt span { color: rgb(var(--ink) / .6); font-size: .88em; }
 .qlist li .d { color: rgb(var(--ink) / .55); font-size: .85em; font-variant-numeric: tabular-nums; }
+.qlist .qmore { color: rgb(var(--ink) / .55); font-size: .85em; padding: .6em .5em 0; }
+.qlist li:not([data-i]) { cursor: default; }
 .qlist li .by { margin-left: 0; color: rgb(var(--ink) / .6); border-color: rgb(var(--ink) / .25); }
 .qlist li.now { background: rgb(var(--ink) / .1); } .qlist li.now b { color: var(--accent); }
 .qlist li.past { opacity: .5; }
@@ -271,7 +293,13 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .covered .icon { width: 15px; height: 15px; }
 .side-info .who { font-size: 18px; color: rgb(var(--ink) / .88); }
 .side-info .who a { color: inherit; text-decoration: none; border-bottom: 1px solid rgb(var(--ink) / .3); }
-.side-info .album { color: rgb(var(--ink) / .6); font-size: 14px; display: flex; align-items: center; gap: 10px; }
+.side-info .album { color: rgb(var(--ink) / .6); font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.side-info .rt { display: flex; align-items: center; gap: 8px; }
+.lyrb { all: unset; cursor: pointer; display: grid; place-items: center; width: 26px; height: 21px; border-radius: 5px; border: 1px solid rgb(var(--ink) / .28); color: rgb(var(--ink) / .8); }
+.lyrb:hover { color: rgb(var(--ink)); background: rgb(var(--ink) / .1); }
+.lyrb .icon { width: 16px; height: 16px; }
+.track.locked { cursor: default; pointer-events: none; }
+.track.locked b { display: none; }
 .full .prog { color: rgb(var(--ink) / .7); font-size: 12px; }
 .full .track { background: rgb(var(--ink) / .2); height: 5px; }
 .full .track i, .full .track b { background: rgb(var(--ink)); }
@@ -320,9 +348,20 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .lyr p:hover { color: rgb(var(--ink) / .6); }
 .lyr p.done { color: rgb(var(--ink) / .5); }
 .lyr p.on { color: rgb(var(--ink)); transform: scale(1.04); }
+.lyr.word p.on span { color: rgb(var(--ink) / .4); transition: color .2s; }
+.lyr.word p.on span.sung { color: rgb(var(--ink)); }
+.lyr.plain p { color: rgb(var(--ink) / .85); cursor: default; font-size: 19px; }
+.lyrnone { margin-top: 18px; }
+.lyrnone p { font-size: 15px; }
+.getlyr { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 8px 16px; margin: 4px 0 12px; border-radius: 999px; background: rgb(var(--ink)); color: var(--inv); font-weight: 600; font-size: 13px; }
+.getlyr .icon { width: 16px; height: 16px; }
+.getlyr[aria-busy="true"] { opacity: .6; cursor: progress; }
 .edge { all: unset; cursor: pointer; position: absolute; z-index: 5; top: 50%; right: 0; width: 28px; height: 78px; margin-top: -39px; display: grid; place-items: center; border-radius: 12px 0 0 12px; background: rgb(var(--ink) / .1); color: rgb(var(--ink) / .75); backdrop-filter: blur(12px); transition: right .5s var(--ease), background .15s, color .15s; }
 .edge:hover { background: rgb(var(--ink) / .2); color: rgb(var(--ink)); }
 .full.paneled .edge { right: var(--pw); }
+/* between Play and Explore: the page fades out, and the other fades in (the bar stays) */
+.hdr .nav, .hdr .switch, .body > .side, .body > main { transition: opacity .2s ease; }
+.app.fading :is(.hdr .nav, .hdr .switch, .body > .side, .body > main) { opacity: 0; }
 .toast { position: absolute; z-index: 60; left: 50%; bottom: calc(var(--bar) + 16px); transform: translateX(-50%); background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; } }
 </style>
@@ -346,36 +385,38 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   </div>
 
   <div class="np" id="np" role="region" aria-label="Now playing">
-    <div class="npbg" id="npbg"></div>
     <div class="ring" id="ring" aria-hidden="true"></div>
-    <div class="cover" id="npcover">
-      <img alt="" id="npimg">
-      <div class="over"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></div>
-    </div>
-    <div class="mini-ctl" id="minictl">
-      <button class="pp" id="minipp" type="button"></button>
-      <button class="grow" id="minigrow" type="button" data-tip="Back to the bar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M21 3l-7 7"/></svg></button>
-    </div>
-    <div class="parts" id="parts">
-      <div class="info"><div class="txt"><div class="t" id="npt"></div><div class="s" id="nps"></div></div><button class="badge sigbtn" type="button" data-pop="path" data-tip="Signal path">FLAC 16/44.1</button></div>
-      <div class="ctl">
-        <div class="btns">
-          <button class="ib" id="shuffle" type="button" data-tip="Shuffle"></button>
-          <button class="ib" id="prev" type="button" data-tip="Previous"></button>
-          <button class="ib big" id="pp" type="button"></button>
-          <button class="ib" id="next" type="button" data-tip="Next"></button>
-          <button class="ib" id="repeat" type="button" data-tip="Repeat"></button>
+    <div class="npclip" id="npclip">
+      <div class="npbg"></div>
+      <div class="parts" id="parts">
+        <div class="info"><div class="txt"><div class="t" id="npt"></div><div class="s" id="nps"></div></div><button class="badge sigbtn" type="button" data-pop="path" data-tip="Signal path">FLAC 16/44.1</button></div>
+        <div class="ctl">
+          <div class="btns">
+            <button class="ib" id="shuffle" type="button"></button>
+            <button class="ib" id="prev" type="button" data-tip="Previous"></button>
+            <button class="ib big" id="pp" type="button"></button>
+            <button class="ib" id="next" type="button" data-tip="Next"></button>
+            <button class="ib" id="repeat" type="button"></button>
+          </div>
         </div>
-        <div class="prog"><span id="cur">0:00</span><div class="track" id="trk"><i id="fill"></i><b id="knob"></b></div><span id="dur">0:00</span></div>
+        <div class="right" id="right">
+          <button class="ib" id="djbtn" type="button" data-tip="DJ: Stretch"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></svg></button>
+          <button class="ib" id="qbtn" type="button" data-pop="queue"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h13M3 12h13M3 18h9M17 15v6l5-3z"/></svg></button>
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted);margin-left:6px"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          <input class="vol" type="range" min="0" max="100" value="70" aria-label="Volume">
+          <button class="ib" id="tomini" type="button" data-tip="Mini player"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+        </div>
       </div>
-      <div class="right" id="right">
-        <button class="ib" id="djbtn" type="button" data-tip="DJ: Stretch"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3"/></svg></button>
-        <button class="ib" id="qbtn" type="button" data-pop="queue"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h13M3 12h13M3 18h9M17 15v6l5-3z"/></svg></button>
-        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--muted);margin-left:6px"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7"/></svg>
-        <input class="vol" type="range" min="0" max="100" value="70" aria-label="Volume">
-        <button class="ib" id="tomini" type="button" data-tip="Mini player"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/></svg></button>
+      <div class="cover" id="npcover">
+        <img alt="" id="npimg">
+        <div class="over"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></div>
+      </div>
+      <div class="mini-ctl" id="minictl">
+        <button class="pp" id="minipp" type="button"></button>
+        <button class="grow" id="minigrow" type="button" data-tip="Back to the bar"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 3h6v6M21 3l-7 7"/></svg></button>
       </div>
     </div>
+    <div class="bprog" id="trk"><div class="bline"><i id="fill"></i><b id="knob"></b></div><span class="bt l" id="cur"></span><span class="bt r" id="dur"></span><span class="bt at" id="bat"></span></div>
   </div>
 
   <div class="pop queue" id="queue" hidden></div>
@@ -406,6 +447,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     swap: sv('<path d="M4 8h15l-4-4M20 16H5l4 4"/>'),
     pin: sv('<path d="M12 16v6M8 3h8l-1 6 3 4H6l3-4z"/>'),
     unpin: sv('<path d="M12 16v6M8 3h8l-1 6 3 4H6l3-4zM3 3l18 18"/>'),
+    repeat1: sv('<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/><path d="M10.8 10.6 12.6 9.5V15" stroke-width="1.8"/>'),
+    lyrLine: sv('<path d="M4 6h16M4 18h11"/><path d="M4 12h16" style="stroke:var(--accent);stroke-width:3"/>'),
+    lyrWord: sv('<path d="M4 6h16M4 18h11M13 12h7"/><path d="M4 12h5" style="stroke:var(--accent);stroke-width:3"/>'),
+    download: sv('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     mic: sv('<path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM19 11a7 7 0 0 1-14 0M12 18v3"/>'),
   }
   const EQ = '<span class="eq"><i></i><i></i><i></i></span>'
@@ -498,31 +543,49 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     return Array.from({ length: count }, (_, k) => ({ t: 12 + Math.round((k * span) / count + r() * 3), text: k === 6 || k === 13 ? '♪' : LYR[Math.floor(r() * LYR.length)] }))
   }
 
+  // What lyrics a song has: word-synced, line-synced, plain (not synced), none, or none because it's an instrumental.
+  const LYR_SET = { '0-2': 'word', '0-3': 'none', '0-4': 'line', '0-5': 'instrumental' } // (Harbour Lights: one of each)
+  const LYR_FOUND = new Map() // found with "Look for lyrics"
+  const lyricKind = (n) => LYR_FOUND.get(n.key) ?? LYR_SET[n.key] ?? ['line', 'line', 'word', 'word', 'line', 'plain', 'none', 'none', 'instrumental', 'line'][hash(n.key) % 10]
+  let lyrSearching = null
+  const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
+
   // ---------- state ----------
-  const S = { mode: 'app', names: 'library', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show' }
+  const S = { mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
   if (S.panel === 'bio' || S.panel === 'review') S.panel = 'about'
   let lastTab = S.panel || 'about'
   const SIZES = { s: 64, m: 104, l: 160 }
-  const NAMES = { library: 'Library', explore: 'Explore', edit: 'Edit' }
 
-  // The queue: an album (and what MOAR! adds), or a radio's choices (marked by who put them there).
-  let queue = [], at = 0, t = 41, playing = true, shuffle = false, repeat = false, srcAlbum = ALBUMS[0]
+  // The queue: an album (and what MOAR! adds), a playlist, a radio's choices (marked by who put them
+  // there), or a radio that can't be skipped (Deep cuts, no skips).
+  let queue = [], at = 0, t = 41, playing = true, shuffle = false, rep = 'off', srcAlbum = ALBUMS[0]
   const albumQueue = (al) => tracksOf(al).map((x) => ({ ...x, by: '' }))
-  const radioQueue = () => [[5, 3], [9, 1], [0, 2], [3, 2], [7, 2], [1, 4], [11, 0], [6, 5], [12, 3], [2, 1], [8, 6]].map(([a, k]) => ({ ...tracksOf(ALBUMS[a])[k], by: 'DJ' }))
-  function setFrom(v) { S.from = v; srcAlbum = ALBUMS[0]; queue = v === 'album' ? albumQueue(srcAlbum) : radioQueue(); at = 2; t = 41 }
+  function mixQueue(seed, n, by) {
+    const r = rand(seed), seen = new Set(), out = []
+    for (const [a, k] of [[5, 3], [9, 1], [0, 2]]) { const x = tracksOf(ALBUMS[a])[k]; seen.add(x.key); out.push({ ...x, by }) } // the third plays now
+    while (out.length < n) { const al = ALBUMS[Math.floor(r() * ALBUMS.length)], tr = tracksOf(al), x = tr[Math.floor(r() * tr.length)]; if (!seen.has(x.key)) { seen.add(x.key); out.push({ ...x, by }) } }
+    return out
+  }
+  function setFrom(v) {
+    S.from = v; srcAlbum = ALBUMS[0]; rep = 'off'; shuffle = false
+    queue = v === 'album' ? albumQueue(srcAlbum) : v === 'playlist' ? mixQueue(11, 34, '') : v === 'radio' ? mixQueue(23, 22, 'DJ') : mixQueue(37, 22, '')
+    at = 2; t = 41
+  }
   setFrom(S.from)
-  const sourceName = () => (S.from === 'album' ? srcAlbum.title : 'Library radio · DJ Stretch')
+  const sourceName = () => ({ album: srcAlbum.title, playlist: 'Rainy Sunday', radio: 'Library radio · DJ Stretch', noskip: 'Deep cuts, no skips' })[S.from]
+  const canSkip = () => S.from !== 'noskip' // a station that can't be skipped: no previous, next, shuffle, repeat or seeking
+  const canShuffle = () => S.from === 'album' || S.from === 'playlist' // a radio picks its own order
+  const repWhat = () => (S.from === 'album' ? 'the album' : S.from === 'playlist' ? 'the playlist' : null)
   const now = () => queue[at]
 
   // ---------- the strip (the mockup's own) ----------
   const MOCK = [
-    ['mode', 'Mode', () => [['app', NAMES[S.names]], ['play', 'Play']]],
-    ['names', 'Its name', () => Object.entries(NAMES).map(([k, v]) => [k, `Play / ${v}`])],
+    ['mode', 'Mode', () => [['app', 'Explore'], ['play', 'Play']]],
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
-    ['from', 'Playing', () => [['album', 'An album'], ['radio', 'A radio']]],
+    ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
     ['sidebar', 'Sidebar (Play)', () => [['on', 'On'], ['off', 'Off']]],
     ['theme', 'Theme', () => [['dark', 'Dark'], ['light', 'Light']]],
     ['tl', 'Track list', () => [['flip', 'Turns over'], ['fade', 'Fades in']]],
@@ -536,7 +599,13 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   function set(k, v) {
     if (k === 'from') { setFrom(v); return apply() }
     if (k === 'cover') return setCoverSide(v)
+    if (k === 'mode') return switchMode(v)
     S[k] = v; apply()
+  }
+  function switchMode(v) {
+    if (v === S.mode) return
+    const app = $('app'); app.classList.add('fading')
+    setTimeout(() => { S.mode = v; apply(); void app.offsetWidth; app.classList.remove('fading') }, 200)
   }
 
   // ---------- tooltips: the site's own, for everything (no browser titles) ----------
@@ -561,7 +630,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 
   // ---------- the app: header, sidebar, page ----------
   function renderShell() {
-    const play = S.mode === 'play', other = NAMES[S.names]
+    const play = S.mode === 'play', other = 'Explore'
     $('nav').innerHTML = (play ? ['Home', 'Artists', 'Albums', 'Songs', 'Radios', 'Playlists'] : ['Home', 'Library', 'History', 'Gigs', 'Settings'])
       .map((n, i) => `<a href="#" class="${i === (play ? 0 : 1) ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
     $('switch').className = 'switch ' + (play ? 'to-app' : 'to-play')
@@ -589,12 +658,12 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   }
   $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (!b) return; playAlbum(ALBUMS[Number(b.dataset.play)]) })
   $('switch').onclick = () => set('mode', S.mode === 'play' ? 'app' : 'play')
-  function playAlbum(al) { S.from = 'album'; srcAlbum = al; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
+  function playAlbum(al) { S.from = 'album'; srcAlbum = al; rep = 'off'; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
 
   // ---------- the bar and the mini player: one element, moved with a bit of give ----------
   // The move goes a little way, meets a "wall" and pushes against it for a moment, then breaks
   // through: faster at first (the built-up push), easing back to its normal pace and to a stop.
-  const TUNE_DEFAULT = { pace: 420, wallAt: 0.14, held: 100, give: 0.015, burst: 2.2, burstFade: 0.2 }
+  const TUNE_DEFAULT = { pace: 500, wallAt: 0.22, held: 70, give: 0.03, burst: 3.1, burstFade: 0.68 }
   const TUNE = { ...TUNE_DEFAULT, ...JSON.parse(localStorage.getItem('play-mock-elastic') || '{}') }
   let CURVE = [] // how far along (0 to 1), one entry per millisecond
   function buildCurve() {
@@ -613,18 +682,22 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   }
   buildCurve()
   function geomFor(state) {
-    if (state in SIZES) { const s = SIZES[state]; return { x: 16, b: 16, w: s, h: s, r: 12, cx: 0, cy: 0, cs: s, cr: 12, bg: 0, parts: 0, mini: 1 } }
-    return { x: 0, b: 0, w: $('app').clientWidth, h: 76, r: 0, cx: 10, cy: 10, cs: 56, cr: 5, bg: 1, parts: 1, mini: 0 }
+    if (state in SIZES) { const s = SIZES[state]; return { x: 16, b: 16, w: s, h: s, r: 12, cx: 0, cy: 0, cs: s, cr: 12, mini: 1 } }
+    return { x: 0, b: 0, w: $('app').clientWidth, h: 76, r: 0, cx: 10, cy: 10, cs: 56, cr: 5, mini: 0 }
   }
+  // Only the shape changes: nothing fades. The bar's controls stay where they are and are cut off
+  // as it narrows (and uncovered as it widens); in the mini player the cover fills it all.
   function paint(g) {
     const s = $('np').style
     s.left = g.x + 'px'; s.bottom = g.b + 'px'; s.width = g.w + 'px'; s.height = g.h + 'px'; s.borderRadius = g.r + 'px'
-    $('npbg').style.opacity = g.bg
     // The cover is always square: it grows and shrinks, never stretches.
     for (const el of [$('npcover'), $('minictl')]) { const c = el.style; c.left = g.cx + 'px'; c.top = g.cy + 'px'; c.width = c.height = g.cs + 'px'; c.borderRadius = g.cr + 'px' }
-    const ring = $('ring').style; ring.left = g.cx - 4 + 'px'; ring.top = g.cy - 4 + 'px'; ring.width = ring.height = g.cs + 8 + 'px'; ring.borderRadius = g.cr + 3 + 'px'; ring.opacity = g.mini
-    $('npcover').style.boxShadow = `0 ${2 + 12 * g.mini}px ${8 + 32 * g.mini}px rgba(0,0,0,${.35 + .15 * g.mini})`
-    $('parts').style.opacity = g.parts; $('parts').style.visibility = g.parts < .02 ? 'hidden' : ''
+    const ring = $('ring').style; ring.left = g.cx - 4 + 'px'; ring.top = g.cy - 4 + 'px'; ring.width = ring.height = g.cs + 8 + 'px'; ring.borderRadius = g.cr + 3 + 'px'; ring.opacity = Math.max(0, (g.mini - .85) / .15)
+    $('npcover').style.boxShadow = `0 2px 8px rgba(0,0,0,${.35 * (1 - g.mini)})`
+    $('npclip').style.boxShadow = g.mini ? `0 ${14 * g.mini}px ${40 * g.mini}px rgba(0,0,0,${.5 * g.mini})` : ''
+    const mini = g.mini > .98
+    $('parts').style.width = $('app').clientWidth - 78 + 'px'; $('parts').style.visibility = mini ? 'hidden' : ''
+    $('trk').style.width = g.w + 'px'; $('trk').style.display = mini ? 'none' : ''
   }
   let G = null, anim = 0, npAt = null, lastMove = ['bar', 'm']
   function moveTo(state, animate) {
@@ -635,8 +708,6 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     const step = (nowMs) => {
       const i = Math.min(CURVE.length - 1, Math.floor(nowMs - start)), p = CURVE[i], g = {}
       for (const k in to) g[k] = from[k] + (to[k] - from[k]) * p
-      // The bar's controls go quickly, and come back once it's nearly there.
-      g.parts = to.parts < from.parts ? Math.max(0, from.parts * (1 - p * 4)) : to.parts > from.parts ? Math.max(0, (p - .75) / .25) : to.parts
       G = g; paint(g)
       if (i < CURVE.length - 1) anim = requestAnimationFrame(step); else { anim = 0; G = to; paint(to) }
     }
@@ -666,7 +737,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     $('npt').textContent = n.title
     $('nps').innerHTML = `<a href="#" onclick="return false">${n.album.artist}</a> · <a href="#" onclick="return false">${n.album.title}</a>`
     for (const id of ['pp', 'minipp']) { $(id).innerHTML = playing ? ICON.pause : ICON.play; $(id).dataset.tip = playing ? 'Pause' : 'Play' }
-    $('shuffle').classList.toggle('on', shuffle); $('repeat').classList.toggle('on', repeat)
+    controls(''); $('trk').classList.toggle('locked', !canSkip())
     $('qbtn').classList.toggle('on', S.qpin)
     $('qbtn').dataset.tip = S.qpin ? 'Unpin the queue' : 'Queue (double-click to pin it to the side)'
     for (const b of document.querySelectorAll('.moarbtn')) b.dataset.tip = MOAR.mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
@@ -683,10 +754,23 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     tickLyrics()
   }
   $('pp').onclick = $('minipp').onclick = () => { playing = !playing; renderNow() }
-  $('next').onclick = () => skip(1); $('prev').onclick = () => (t > 3 ? (t = 0, renderNow()) : skip(-1))
-  $('shuffle').onclick = () => { shuffle = !shuffle; renderNow() }; $('repeat').onclick = () => { repeat = !repeat; renderNow() }
-  function skip(d) { at = (at + d + queue.length) % queue.length; t = 0; renderNow() }
-  const seek = (e) => { const r = e.currentTarget.getBoundingClientRect(); t = Math.round(((e.clientX - r.left) / r.width) * now().len); tick() }
+  $('next').onclick = () => skip(1); $('prev').onclick = prev
+  $('shuffle').onclick = toggleShuffle; $('repeat').onclick = cycleRepeat
+  function skip(d) { if (!canSkip()) return; at = (at + d + queue.length) % queue.length; t = 0; renderNow() }
+  function prev() { if (!canSkip()) return; if (t > 3) { t = 0; renderNow() } else skip(-1) }
+  function toggleShuffle() { if (!canShuffle()) return; shuffle = !shuffle; renderNow() }
+  // Repeat goes by what's playing: an album or a playlist (then just this song, then off); for a radio only the song.
+  function cycleRepeat() { if (!canSkip()) return; const order = repWhat() ? ['off', 'all', 'one'] : ['off', 'one']; rep = order[(order.indexOf(rep) + 1) % order.length]; renderNow() }
+  function controls(p) { // p: '' the bar, 'f' the now-playing view
+    for (const k of ['shuffle', 'prev', 'next', 'repeat']) $(p + k).hidden = !canSkip()
+    const sh = $(p + 'shuffle'), r = $(p + 'repeat'), what = repWhat()
+    sh.classList.toggle('on', shuffle && canShuffle()); sh.setAttribute('aria-disabled', String(!canShuffle()))
+    sh.dataset.tip = !canShuffle() ? 'A radio picks its own order' : shuffle ? 'Shuffle: on' : 'Shuffle'
+    r.innerHTML = rep === 'one' ? ICON.repeat1 : ICON.repeat; r.classList.toggle('on', rep !== 'off')
+    r.dataset.tip = rep === 'off' ? `Repeat ${what ?? 'this song'}` : rep === 'all' ? `Repeating ${what} (click: just this song)` : 'Repeating this song (click: stop)'
+  }
+  $('trk').addEventListener('mousemove', (e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.clientX - r.left; $('bat').textContent = fmt(Math.max(0, x / r.width) * now().len); $('bat').style.left = Math.max(70, Math.min(r.width - 70, x)) + 'px' })
+  const seek = (e) => { if (!canSkip()) return; const r = e.currentTarget.getBoundingClientRect(); t = Math.round(((e.clientX - r.left) / r.width) * now().len); tick() }
   $('trk').onclick = seek
   $('npcover').onclick = () => { if (S.np in SIZES) return; S.full = true; apply() }
   $('tomini').onclick = () => set('np', S.lastMini || 'm')
@@ -783,9 +867,21 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     if (q.hidden) anchorQueue(); else q.hidden = true
   }
   function setPin(v) { S.qpin = v; $('queue').hidden = true; $('qside').classList.toggle('on', v); renderMock(); renderNow() }
+  // Like Plexamp: the next dozen or so; an album shows all of it (what's played faded).
+  const AHEAD = 12
+  function queueRows() {
+    if (S.from === 'album') return { rows: queue.map((_, i) => i), more: 0 }
+    const end = Math.min(queue.length, at + 1 + AHEAD)
+    return { rows: Array.from({ length: end - at }, (_, k) => at + k), more: queue.length - end }
+  }
+  const moreLine = (more) => S.from === 'radio' ? 'The DJ picks more as it goes' : S.from === 'noskip' ? 'It plays straight through: no skipping' : more ? `And ${more} more in ${sourceName()}` : ''
+  // A cover (not marked on an album's own list), then who added it, at the right.
+  const pills = (q) => { const c = q.cover && S.from !== 'album'; return c || q.by ? `<span class="pills">${c ? '<span class="by">cover</span>' : ''}${q.by ? `<span class="by">${q.by}</span>` : ''}</span>` : '' }
   function queueHtml(pinned) {
+    const { rows, more } = queueRows(), note = moreLine(more)
     return `<h4><span>Queue · ${sourceName()}</span><button class="ib sm" type="button" data-pin="${pinned ? 0 : 1}" data-tip="${pinned ? 'Unpin' : 'Pin to the side'}">${pinned ? ICON.unpin : ICON.pin}</button></h4>` +
-      queue.map((q, i) => i < at ? '' : `<div class="qi ${i === at ? 'now' : ''}" data-i="${i}"><img src="${q.album.src}" alt=""><div><div class="t">${i === at ? EQ + ' ' : ''}${q.title}</div><div class="s">${q.album.artist}</div></div>${q.by ? `<span class="by">${q.by}</span>` : ''}</div>`).join('')
+      rows.map((i) => { const q = queue[i]; return `<div class="qi ${i === at ? 'now' : ''} ${i < at ? 'past' : ''}" ${canSkip() ? `data-i="${i}"` : ''}><img src="${q.album.src}" alt=""><div><div class="t">${i === at ? EQ + ' ' : ''}${q.title}</div><div class="s">${q.album.artist}</div></div>${pills(q)}</div>` }).join('') +
+      (note ? `<div class="qmore">${note}</div>` : '')
   }
   function renderQueue() {
     if (!$('queue').hidden) { $('queue').innerHTML = queueHtml(false); $('queue').classList.toggle('paused', !playing) }
@@ -820,11 +916,11 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
           <div id="fmeta"></div>
           <div class="prog"><span id="fcur"></span><div class="track" id="ftrk"><i id="ffill"></i><b id="fknob"></b></div><span id="fdur"></span></div>
           <div class="btns">
-            <button class="ib" id="fshuffle" type="button" data-tip="Shuffle">${ICON.shuffle}</button>
+            <button class="ib" id="fshuffle" type="button">${ICON.shuffle}</button>
             <button class="ib" id="fprev" type="button" data-tip="Previous">${ICON.prev}</button>
             <button class="ib big" id="fpp" type="button"></button>
             <button class="ib" id="fnext" type="button" data-tip="Next">${ICON.next}</button>
-            <button class="ib" id="frepeat" type="button" data-tip="Repeat">${ICON.repeat}</button>
+            <button class="ib" id="frepeat" type="button"></button>
             <span style="flex:1"></span>
             ${moarHtml()}
           </div>
@@ -849,12 +945,20 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
       t = 0; renderNow()
     }
     $('fpp').onclick = () => { playing = !playing; renderNow() }
-    $('fnext').onclick = () => skip(1); $('fprev').onclick = () => (t > 3 ? (t = 0, renderNow()) : skip(-1))
-    $('fshuffle').onclick = () => { shuffle = !shuffle; renderNow() }; $('frepeat').onclick = () => { repeat = !repeat; renderNow() }
+    $('fnext').onclick = () => skip(1); $('fprev').onclick = prev
+    $('fshuffle').onclick = toggleShuffle; $('frepeat').onclick = cycleRepeat
+    $('fmeta').onclick = (e) => { if (e.target.closest('[data-lyr]')) setPanel('lyrics') }
     $('ftrk').onclick = seek
     $('edge').onclick = () => { if (suppressClick) return; setPanel(S.panel ? '' : lastTab) }
     $('panel').querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => setPanel(b.dataset.tab)))
-    $('pbody').addEventListener('click', (e) => { const l = e.target.closest('.lyr p'); if (l) { t = Number(l.dataset.t); lyricAt = -2; tick() } })
+    $('pbody').addEventListener('click', (e) => {
+      const l = e.target.closest('.lyr p[data-t]'); if (l && canSkip()) { t = Number(l.dataset.t); lyricAt = -2; tick() }
+      if (e.target.closest('#getlyr') && !lyrSearching) {
+        // Look for lyrics (LRCLIB, say): found here, after a moment, line-synced; kept with the song.
+        const key = now().key; lyrSearching = key; tabKey = ''; updateFull()
+        setTimeout(() => { lyrSearching = null; LYR_FOUND.set(key, 'line'); tabKey = metaKey = ''; if (S.full) updateFull(); toast('Found lyrics, line-synced, on LRCLIB') }, 1400)
+      }
+    })
     for (const ev of ['wheel', 'touchmove']) $('pbody').addEventListener(ev, () => (userScrollAt = performance.now()), { passive: true })
     $('full').addEventListener('pointerdown', dragStart)
   }
@@ -883,15 +987,15 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     flip.dataset.tip = S.side === 'back' ? '' : 'The track list'
     const bk = [S.from, al.id, n.key, at, queue.length].join('|')
     if (bk !== backKey) { backKey = bk; renderBack() }
-    if (n.key !== metaKey) { metaKey = n.key; $('fmeta').innerHTML = metaHtml(n) }
+    const mk = n.key + lyricKind(n); if (mk !== metaKey) { metaKey = mk; $('fmeta').innerHTML = metaHtml(n) }
     $('fpp').innerHTML = playing ? ICON.pause : ICON.play; $('fpp').dataset.tip = playing ? 'Pause' : 'Play'
-    $('fshuffle').classList.toggle('on', shuffle); $('frepeat').classList.toggle('on', repeat)
+    controls('f'); $('ftrk').classList.toggle('locked', !canSkip())
     const nx = queue[at + 1]
     $('fnextline').innerHTML = nx ? `Next: ${nx.album.artist} · <b>${nx.title}</b>${nx.by ? ` <span class="by">${nx.by}</span>` : ''}` : 'Nothing next'
     const tab = S.panel || lastTab
     $('panel').dataset.tab = tab
     $('panel').querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)))
-    const tk = tab === 'about' ? `about|${al.artist}|${al.id}` : `lyrics|${n.key}`
+    const tk = tab === 'about' ? `about|${al.artist}|${al.id}` : `lyrics|${n.key}|${lyricKind(n)}|${lyrSearching}`
     if (tk !== tabKey) { tabKey = tk; renderTab(tab) }
     $('edge').innerHTML = S.panel ? ICON.chevR : ICON.chevL
     $('edge').dataset.tip = S.panel ? 'Close (Esc)' : 'About and lyrics'
@@ -902,14 +1006,19 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     return `<h1>${n.title}</h1>
       ${n.cover ? `<div class="covered">${ICON.mic}<span>A cover · the original by <b>${n.cover[0]}</b>, ${n.cover[1]}</span></div>` : ''}
       <div class="who"><a href="#" onclick="return false">${al.artist}</a></div>
-      <div class="album"><span>${al.title} · ${al.year}</span><button class="badge sigbtn" type="button" data-pop="path" data-tip="Signal path">FLAC 16/44.1</button></div>`
+      <div class="album"><span>${al.title} · ${al.year}</span><span class="rt">${lyrBadge(n)}<button class="badge sigbtn" type="button" data-pop="path" data-tip="Signal path">FLAC 16/44.1</button></span></div>`
+  }
+  // Word- or line-synced lyrics get a mark (a click opens them); anything else, nothing.
+  function lyrBadge(n) {
+    const k = lyricKind(n)
+    return k === 'word' || k === 'line' ? `<button class="lyrb" type="button" data-lyr data-tip="${k === 'word' ? 'Word-synced lyrics' : 'Line-synced lyrics'}">${k === 'word' ? ICON.lyrWord : ICON.lyrLine}</button>` : ''
   }
   function renderBack() {
     const b = $('fback'), n = now(), al = n.album
     if (S.from === 'album') {
       // An album: its own back, as on the stage and in the crate.
       const tr = tracksOf(al), half = Math.ceil(tr.length / 2)
-      const row = (x) => { const on = x.key === n.key; return `<li class="${on ? 'now' : ''}" data-key="${x.key}"><span class="n">${on ? EQ : x.n}</span><span class="tt">${x.title}${x.cover ? ' <span class="tag">cover</span>' : ''}</span><span class="d">${fmt(x.len)}</span></li>` }
+      const row = (x) => { const on = x.key === n.key; return `<li class="${on ? 'now' : ''}" data-key="${x.key}"><span class="n">${on ? EQ : x.n}</span><span class="tt">${x.title}</span><span class="d">${fmt(x.len)}</span></li>` }
       b.className = 'face b sleeve'; b.style.backgroundImage = `url(${backSrc(al)})`
       b.innerHTML = `<div class="art">${al.artist}</div><div class="alb">${al.title}</div>
         <div class="box"><div><h5>SIDE A</h5><ol>${tr.slice(0, half).map(row).join('')}</ol></div><div><h5>SIDE B</h5><ol>${tr.slice(half).map(row).join('')}</ol></div></div>
@@ -917,10 +1026,10 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     } else {
       // Anything else (a radio, a playlist): the view's own background, a shade darker (lighter in light mode).
       b.className = 'face b qlist'; b.style.backgroundImage = ''
-      const mins = Math.round(queue.reduce((s, q) => s + q.len, 0) / 60)
+      const mins = Math.round(queue.reduce((s, q) => s + q.len, 0) / 60), { rows, more } = queueRows(), note = moreLine(more)
       b.innerHTML = `<div class="blur" style="background-image:url(${al.src})"></div><div class="veil"></div>
-        <h3>${sourceName()}</h3><div class="meta">${queue.length} songs · ${mins} min</div>
-        <ol>${queue.map((q, i) => `<li class="${i === at ? 'now' : ''} ${i < at ? 'past' : ''}" data-i="${i}"><img src="${q.album.src}" alt=""><span class="tt"><b>${i === at ? EQ + ' ' : ''}${q.title}</b><span>${q.album.artist}</span></span>${q.by ? `<span class="by">${q.by}</span>` : ''}<span class="d">${fmt(q.len)}</span></li>`).join('')}</ol>`
+        <h3>${sourceName()}</h3><div class="meta">${S.from === 'playlist' ? `${queue.length} songs · ${mins} min` : S.from === 'noskip' ? 'A radio · no skipping' : 'A radio'}</div>
+        <ol>${rows.map((i) => { const q = queue[i]; return `<li class="${i === at ? 'now' : ''}" ${canSkip() ? `data-i="${i}"` : ''}><img src="${q.album.src}" alt=""><span class="tt"><b>${i === at ? EQ + ' ' : ''}${q.title}</b><span>${q.album.artist}</span></span>${pills(q)}<span class="d">${fmt(q.len)}</span></li>` }).join('')}</ol>${note ? `<div class="qmore">${note}</div>` : ''}`
       const cur = b.querySelector('li.now'); if (cur) cur.parentElement.scrollTop = cur.offsetTop - cur.parentElement.offsetTop - 40
     }
   }
@@ -946,16 +1055,27 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
          <div class="src">The review from the album's Plex metadata · played 23 times here · your rating ★★★★½</div>
          <h3>Similar</h3><div class="chips">${sim.map((s) => `<button class="chip" type="button">${s}</button>`).join('')}</div>
          <p class="src" style="margin-top:22px">The bio and members from Last.fm and MusicBrainz; the picture from fanart.tv.</p>`
-      : `<div class="kind">Lyrics</div><h2 style="font-size:24px">${n.title}</h2>
-         <div class="src">Synced, from Plex${n.cover ? ` · written by ${n.cover[0]}` : ''} · a line jumps there</div>
-         <div class="lyr" id="lyr">${lyricsOf(n).map((l) => `<p data-t="${l.t}">${l.text}</p>`).join('')}</div>`
+      : lyricsHtml(n)
     $('pbody').scrollTop = 0; lyricAt = -2
+  }
+  function lyricsHtml(n) {
+    const kind = lyricKind(n), head = `<div class="kind">Lyrics</div><h2 style="font-size:24px">${n.title}</h2>`
+    if (kind === 'instrumental') return head + '<div class="lyrnone"><p>An instrumental: no words to show.</p></div>'
+    if (kind === 'none') return head + `<div class="lyrnone"><p>No lyrics for this song yet.</p>
+      <button class="getlyr" id="getlyr" type="button" aria-busy="${lyrSearching === n.key}">${lyrSearching === n.key ? 'Looking…' : `${ICON.download} Look for lyrics`}</button>
+      <div class="src">Looks on LRCLIB (synced where it can be) and keeps what it finds with the song.</div></div>`
+    const lines = lyricsOf(n)
+    const how = { word: 'Word-synced', line: 'Line-synced', plain: 'Not synced' }[kind]
+    const from = LYR_FOUND.has(n.key) ? 'from LRCLIB, just found' : 'from Plex'
+    return head + `<div class="src">${how}, ${from}${n.cover ? ` · written by ${n.cover[0]}` : ''}${kind !== 'plain' && canSkip() ? ' · a line jumps there' : ''}</div>
+      <div class="lyr ${kind}" id="lyr">${lines.map((l, i) => kind === 'plain' ? `<p>${l.text}</p>` : `<p data-t="${l.t}">${kind === 'word' ? wordsOf(l, lines[i + 1]) : l.text}</p>`).join('')}</div>`
   }
   let lyricAt = -2, userScrollAt = 0
   function tickLyrics() {
-    const box = $('lyr'); if (!box) return
+    const box = $('lyr'); if (!box || box.classList.contains('plain')) return
     const ps = box.children; let i = -1
     for (let k = 0; k < ps.length; k++) if (Number(ps[k].dataset.t) <= t) i = k
+    if (box.classList.contains('word') && i >= 0) for (const w of ps[i].children) w.classList.toggle('sung', Number(w.dataset.t) <= t)
     if (i === lyricAt) return
     lyricAt = i
     for (let k = 0; k < ps.length; k++) { ps[k].classList.toggle('on', k === i); ps[k].classList.toggle('done', k < i) }
@@ -995,22 +1115,23 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
     setPanel(openNow ? lastTab : '')
   })
 
-  // The cover left or right: everything moves across to its new place.
+  // The cover left or right: the cover and the words move round each other. Moving left, the cover
+  // passes in front (a little bigger, a little lower) and the words behind (smaller, higher);
+  // moving right, the other way round. Nothing fades.
   function setCoverSide(v) {
     if (!S.full || !$('flip')) { S.cover = v; renderMock(); return }
     const els = [$('flip'), $('finfo')], before = els.map((el) => el.getBoundingClientRect())
     S.cover = v; renderMock(); updateFull()
-    // The cover slides across (dipping a little as it goes); the words step out of its way, fading
-    // out where they were and drifting in at their new place.
+    const coverFront = v === 'left'
     els.forEach((el, i) => {
-      const a = before[i], b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top, go = Math.sign(-dx) * 48
-      if (i === 0) el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: `translate(${dx / 2}px, ${dy / 2 - 14}px) scale(.94)`, offset: .5 }, { transform: 'none' }], { duration: 720, easing: 'cubic-bezier(.65, 0, .35, 1)' })
-      else el.animate([
-        { transform: `translate(${dx}px, ${dy}px)`, opacity: 1 },
-        { transform: `translate(${dx + go}px, ${dy}px)`, opacity: 0, offset: .3, easing: 'step-end' },
-        { transform: `translate(${-go}px, 0)`, opacity: 0, offset: .55, easing: 'cubic-bezier(.2, .8, .2, 1)' },
-        { transform: 'none', opacity: 1 },
-      ], { duration: 720, easing: 'ease-in' })
+      const a = before[i], b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top
+      const front = (i === 0) === coverFront
+      el.style.zIndex = front ? 2 : 1
+      el.animate([
+        { transform: `translate(${dx}px, ${dy}px)` },
+        { transform: `translate(${dx / 2}px, ${dy / 2 + (front ? 14 : -14)}px) scale(${front ? 1.05 : .9})`, offset: .5 },
+        { transform: 'none' },
+      ], { duration: 760, easing: 'cubic-bezier(.65, 0, .35, 1)' }).onfinish = () => (el.style.zIndex = '')
     })
   }
 
@@ -1079,7 +1200,14 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
   function applyTune() { $('tune').hidden = S.tune !== 'show'; if (!$('tune').hidden && !$('tune').firstChild) renderTune() }
 
   // ---------- the clock ----------
-  setInterval(() => { if (!playing) return; t += 0.25; if (t >= now().len) { if (at + 1 < queue.length || repeat) { at = (at + 1) % queue.length; t = 0; renderNow() } else { playing = false; t = 0; renderNow() } } else tick() }, 250)
+  setInterval(() => {
+    if (!playing) return
+    t += 0.25
+    if (t < now().len) return tick()
+    t = 0
+    if (rep !== 'one') { if (at + 1 < queue.length) at++; else if (rep === 'all') at = 0; else playing = false }
+    renderNow()
+  }, 250)
 
   function apply() {
     document.documentElement.dataset.theme = S.theme
