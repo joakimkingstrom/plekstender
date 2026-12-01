@@ -299,6 +299,29 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .lnk2 { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 12.5px; }
 .avatar { cursor: pointer; }
 
+/* ---------- part 2: sharing: the dialog, and the page a link opens (no login, nothing to download) ---------- */
+.dlgwrap { position: absolute; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0,0,0,.5); animation: fadein .2s ease; }
+@keyframes fadein { from { opacity: 0; } }
+.dlg { width: min(460px, calc(100% - 40px)); border-radius: 18px; background: var(--surface); border: 1px solid var(--border); box-shadow: 0 30px 90px rgba(0,0,0,.55); padding: 20px; animation: pop .25s var(--ease); }
+.dlg .qh { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+.dlg .qh img { width: 52px; height: 52px; border-radius: 6px; }
+.dlg .qh b { display: block; font-size: 16px; } .dlg .qh span { color: var(--muted); font-size: 12.5px; }
+.dlg p { color: var(--muted); font-size: 13px; line-height: 1.5; margin: 0 0 14px; }
+.dlg .srow { padding: 10px 0; border: 0; }
+.dlg select { padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; }
+.dlg .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.dlg .linkbox { display: flex; gap: 6px; align-items: center; padding: 5px 5px 5px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.dlg .linkbox input { all: unset; flex: 1; min-width: 0; font-size: 13px; font-family: ui-monospace, monospace; color: var(--text); }
+.app.public > :not(#pub, #toast) { display: none !important; }
+.full.pub { animation: none; }
+.pub .ptop { position: absolute; z-index: 6; top: 16px; left: 22px; right: 22px; display: flex; align-items: center; justify-content: space-between; color: rgb(var(--ink) / .75); font-size: 13px; }
+.pub .ptop .logo { color: rgb(var(--ink)); font-size: 16px; }
+.pub .stagewrap { top: 70px; bottom: 54px; }
+.pub .flip.still { cursor: default; }
+.pub .pfoot { position: absolute; left: 0; right: 0; bottom: 16px; z-index: 6; text-align: center; font-size: 12px; color: rgb(var(--ink) / .55); }
+.pub .pfoot b { color: rgb(var(--ink) / .8); font-weight: 600; }
+.pub .side-info .btns { display: flex; align-items: center; gap: 8px; }
+
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
 .np .npclip { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
@@ -670,6 +693,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   <div class="pop moarpop" id="moarpop" hidden></div>
   <div class="pop wpick" id="wpick" hidden></div>
   <div class="pop qmenu" id="qmenu" role="menu" hidden></div>
+  <div class="full pub" id="pub" hidden></div>
+  <div class="dlgwrap" id="dlg" hidden></div>
   <div class="full" id="full" hidden></div>
   <div class="tune" id="tune" hidden></div>
 </div>
@@ -800,7 +825,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
 
   // ---------- state ----------
-  const S = { stab: 'player', addr: 'https', links: 'on', tap: 'one', page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
+  const S = { view: 'app', stab: 'player', addr: 'https', links: 'on', tap: 'one', page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
@@ -847,6 +872,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     ['mode', 'Mode', () => [['app', 'Explore'], ['play', 'Play']]],
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
+    ['view', 'Showing', () => [['app', 'The app'], ['album', 'A shared album'], ['song', 'A shared song']]],
     ['tap', 'Tapping', () => [['one', '1-tap'], ['two', '2-tap']]],
     ['addr', 'App address', () => [['https', 'https'], ['http', 'http']]],
     ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
@@ -865,6 +891,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (k === 'cover') return setCoverSide(v)
     if (k === 'mode') return switchMode(v)
     if (k === 'info') return setInfo(v)
+    if (k === 'view') return openPub(v)
     S[k] = v; apply()
   }
   function switchMode(v) {
@@ -1049,7 +1076,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('qbtn').classList.toggle('on', qSide())
     $('qbtn').dataset.tip = qSide() ? 'Hide the queue (it stays pinned)' : S.qpin ? 'The queue (pinned to the side)' : 'Queue (double-click to pin it to the side)'
     for (const b of document.querySelectorAll('.moarbtn')) b.dataset.tip = MOAR.mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
-    renderQueue(); renderInfo(); renderSide()
+    renderQueue(); renderInfo(); renderSide(); renderPub()
     if (S.full) renderFull()
     tick()
   }
@@ -1059,6 +1086,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('knob').style.left = p * 100 + '%'; drawPlayed()
     const fp = $('ffill'); if (fp) { fp.style.width = p * 100 + '%'; $('fknob').style.left = p * 100 + '%'; $('fcur').textContent = fmt(t); $('fdur').textContent = fmt(n.len) }
     tickLyrics()
+    if (S.view !== 'app') pubTick()
   }
   $('pp').onclick = $('minipp').onclick = () => { playing = !playing; renderNow() }
   $('next').onclick = () => skip(1); $('prev').onclick = prev
@@ -1866,7 +1894,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     const it = e.target.closest('[data-item]'); if (!it || e.target.closest('.home.editing')) return
     e.preventDefault(); openMenu(it.dataset.item, it, e)
   })
-  function openShare(ref) { toast(`Sharing ${refInfo(ref).name}: coming in this part`) }
+
   function openTapeMaker(ref, kind) { toast(`${kind === 'tape' ? 'A mix tape' : 'A CD'} of ${refInfo(ref).name}: coming in this part`) }
 
   // ---------- radio stations: the page, and the editor ----------
@@ -2054,6 +2082,85 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     const k = e.target.dataset?.setk; if (!k || e.target.type !== 'range') return
     SET[k] = +e.target.value; e.target.nextElementSibling.textContent = k === 'fadeLen' ? `${SET[k]} s` : ['', 'Close', 'Near', 'Middle', 'Far', 'Anywhere'][SET[k]]
   })
+
+  // ---------- sharing: a link to an album or a song ----------
+  // Made from the quick-actions menu (only when an admin has public links on, over https). Anyone with
+  // the link can listen without logging in, not download; it can be revoked, and it can run out.
+  const shareHost = 'https://music.tail1234.ts.net'
+  const token = () => Array.from({ length: 22 }, () => 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 57)]).join('')
+  function openShare(ref) {
+    const f = refInfo(ref), kind = ref.startsWith('album') ? 'album' : 'song'
+    const d = $('dlg'); d.hidden = false; hideTip()
+    d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Share ${f.name}"><div class="qh"><img src="${f.img}" alt=""><div><b>Share ${f.name}</b><span>${kind === 'album' ? `An album by ${f.sub}` : `A song by ${f.sub}`}</span></div></div>
+      <p>Anyone with the link can listen to it, without logging in, but not download it. You can revoke it whenever you like.</p>
+      <div class="srow"><div><b>The link lasts</b></div><div class="ctl"><select id="shexp">${[['never', 'Until you revoke it'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']].map(([v, l]) => `<option value="${v}" ${SET.expiry === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div id="shout"></div>
+      <div class="acts" id="shacts"><button class="btn" type="button" data-dlg="close">Cancel</button><button class="btn primary" type="button" data-dlg="make">${ICON.share} Make the link</button></div></div>`
+    d.dataset.kind = kind
+    d.querySelector('[data-dlg=make]').focus()
+  }
+  $('dlg').addEventListener('click', (e) => {
+    const d = $('dlg')
+    if (e.target === d) { d.hidden = true; return }
+    const b = e.target.closest('[data-dlg]'); if (!b) return
+    const v = b.dataset.dlg
+    if (v === 'close') d.hidden = true
+    if (v === 'make') {
+      const exp = $('shexp').value, until = { never: 'until you revoke it', 1: 'for a day', 7: 'for a week', 30: 'for a month' }[exp]
+      $('shout').innerHTML = `<div class="linkbox"><input readonly value="${shareHost}/s/${token()}" aria-label="The link"><button class="ib sm" type="button" data-dlg="copy" data-tip="Copy">${ICON.versions}</button></div><p style="margin:8px 2px 0">It works ${until}. The page it opens: <button class="lnk2" type="button" data-dlg="open">open it</button></p>`
+      $('shacts').innerHTML = `<button class="btn danger" type="button" data-dlg="revoke">Revoke</button><span style="flex:1"></span><button class="btn primary" type="button" data-dlg="close">Done</button>`
+      $('shexp').disabled = true
+    }
+    if (v === 'copy') { navigator.clipboard?.writeText(d.querySelector('.linkbox input').value); toast('Copied the link') }
+    if (v === 'revoke') { d.hidden = true; toast('Revoked: the link stops working') }
+    if (v === 'open') { d.hidden = true; openPub(d.dataset.kind) }
+  })
+
+  // ---------- the page a link opens: like now playing, without the app ----------
+  let pubKey = ''
+  function openPub(v) {
+    S.view = v; pubKey = ''
+    if (v === 'album') { srcAlbum = ALBUMS[0]; S.from = 'album'; queue = albumQueue(ALBUMS[0]); at = 0 }
+    if (v === 'song') { const x = ON_REPEAT[1]; S.from = 'album'; srcAlbum = x.album; queue = [{ ...x, by: '' }]; at = 0 }
+    if (v !== 'app') { t = 0; playing = false; S.side = 'front'; S.full = false; closeMenu(); for (const id of ['queue', 'path', 'moarpop', 'wpick']) $(id).hidden = true }
+    else if (S.np === 'off') S.np = 'bar'
+    apply()
+  }
+  function renderPub() {
+    const pub = $('pub'), on = S.view !== 'app' && S.view !== 'tape' && S.view !== 'cd'
+    $('app').classList.toggle('public', S.view !== 'app')
+    pub.hidden = !on; if (!on) return
+    const n = now(), al = n.album, album = S.view === 'album'
+    if (pubKey !== S.view) {
+      pubKey = S.view
+      pub.innerHTML = `<div class="bgimg" style="background-image:url(${al.src})"></div><div class="shade"></div>
+        <header class="ptop"><div class="logo"><i></i>Plekstender</div><span>Sam shared ${album ? 'an album' : 'a song'} with you</span></header>
+        <div class="stagewrap"><div class="flip ${album ? '' : 'still'}" id="pflip"><div class="card"><div class="face f"><img src="${al.src}" alt=""></div>${album ? `<div class="face b sleeve" id="pback" style="background-image:url(${backSrc(al)})"></div>` : ''}</div></div>
+          <div class="side-info"><div class="kicker">${album ? 'An album' : 'A song'}</div><div id="pmeta"></div>
+            <div class="prog"><span id="pcur"></span><div class="track" id="ptrk"><i id="pfill"></i><b id="pknob"></b></div><span id="pdur"></span></div>
+            <div class="btns">${album ? `<button class="ib" type="button" id="pprev" data-tip="Previous">${ICON.prev}</button>` : ''}<button class="ib big" type="button" id="ppp"></button>${album ? `<button class="ib" type="button" id="pnext" data-tip="Next">${ICON.next}</button>` : ''}</div>
+            <div class="next" id="pnextl"></div></div></div>
+        <div class="pfoot">Listen only: there's nothing to download · the link works until <b>Dec 31</b> · made with Plekstender</div>`
+      $('pflip').onclick = (e) => { if (!album) return; const li = e.target.closest('#pback li'); if (li) { at = +li.dataset.pi; t = 0; playing = true; return renderNow() } $('pflip').classList.toggle('back'); $('pflip').dataset.tip = '' }
+      if (album) $('pflip').dataset.tip = 'The track list'
+      $('ppp').onclick = () => { playing = !playing; renderNow() }
+      if (album) { $('pnext').onclick = () => skip(1); $('pprev').onclick = prev }
+      scrubber($('ptrk'), () => $('ptrk'))
+    }
+    $('pmeta').innerHTML = `<h1>${n.title}</h1>${n.cover ? `<div class="covered">${ICON.mic}<span>A cover · the original by <b>${n.cover[0]}</b>, ${n.cover[1]}</span></div>` : ''}<div class="who">${al.artist}</div><div class="album"><span>${al.title} · ${al.year}${album ? ` · ${queue.length} songs` : ''}</span></div>`
+    $('ppp').innerHTML = playing ? ICON.pause : ICON.play; $('ppp').dataset.tip = playing ? 'Pause' : 'Play'
+    $('pnextl').innerHTML = album && queue[at + 1] ? `Next: <b>${queue[at + 1].title}</b>` : ''
+    if (album) {
+      const tr = queue, half = Math.ceil(tr.length / 2), row = (x, i) => `<li class="${i === at ? 'now' : ''}" data-pi="${i}"><span class="n">${i === at && playing ? EQ : x.n}</span><span class="tt">${x.title}</span><span class="d">${fmt(x.len)}</span></li>`
+      $('pback').innerHTML = `<div class="art">${al.artist}</div><div class="alb">${al.title}</div><div class="box"><div><h5>SIDE A</h5><ol>${tr.slice(0, half).map(row).join('')}</ol></div><div><h5>SIDE B</h5><ol>${tr.slice(half).map((x, k) => row(x, k + half)).join('')}</ol></div></div><div class="foot"><span>PLX-${al.id + 3} · ℗ ${al.year}</span><span class="bars"><i></i></span></div>`
+    }
+    pubTick()
+  }
+  function pubTick() {
+    if (!$('pfill') || $('pub').hidden) return
+    const n = now(), p = Math.min(1, t / n.len)
+    $('pfill').style.width = p * 100 + '%'; $('pknob').style.left = p * 100 + '%'; $('pcur').textContent = fmt(t); $('pdur').textContent = fmt(n.len)
+  }
 
   // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
   const WIDGETS = {
