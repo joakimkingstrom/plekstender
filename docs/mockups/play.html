@@ -604,11 +604,15 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
   if (S.panel === 'bio' || S.panel === 'review') S.panel = 'about'
-  // What's pinned stays pinned (this browser remembers it) until it's unpinned: only its own pin does that.
+  // Pinning is how the queue and About and lyrics show, not whether: pinned, they show beside the page
+  // (About and lyrics without closing itself) each time they're shown, until their own pin unpins them.
+  // Their buttons show and hide them either way. This browser remembers both.
   const PINS = JSON.parse(localStorage.getItem('play-mock-pins') || '{}')
-  if (!HASH.has('qpin') && PINS.qpin) S.qpin = true
-  if (!HASH.has('info') && PINS.info) S.info = 'pin'
-  const savePins = () => localStorage.setItem('play-mock-pins', JSON.stringify({ qpin: S.qpin, info: S.info === 'pin' }))
+  let qShow = S.qpin, iPin = S.info === 'pin', iShow = S.info !== 'off'
+  if (!HASH.has('qpin') && PINS.qpin) { S.qpin = true; qShow = PINS.qshow !== false }
+  if (!HASH.has('info') && PINS.ipin) { iPin = true; iShow = PINS.ishow !== false; S.info = iShow ? 'pin' : 'off' }
+  const savePins = () => localStorage.setItem('play-mock-pins', JSON.stringify({ qpin: S.qpin, qshow: qShow, ipin: iPin, ishow: iShow }))
+  const qSide = () => S.qpin && qShow
   let lastTab = S.panel || 'about'
   const SIZES = { s: 64, m: 104, l: 160 }
 
@@ -709,7 +713,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
          <h3>Recently played</h3><div class="row">${ALBUMS.slice(0, 8).map(tile).join('')}</div>
          <h3>Rediscover</h3><div class="row">${ALBUMS.slice(6).map(tile).join('')}</div>`
       : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(tile).join('')}</div>`
-    $('qside').classList.toggle('on', S.qpin)
+    $('qside').classList.toggle('on', qSide())
   }
   $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (!b) return; playAlbum(ALBUMS[Number(b.dataset.play)]) })
   $('switch').onclick = () => set('mode', S.mode === 'play' ? 'app' : 'play')
@@ -847,8 +851,8 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('nps').innerHTML = `<a href="#" onclick="return false">${n.album.artist}</a> · <a href="#" onclick="return false">${n.album.title}</a>`
     for (const id of ['pp', 'minipp']) { $(id).innerHTML = playing ? ICON.pause : ICON.play; $(id).dataset.tip = playing ? 'Pause' : 'Play' }
     controls(''); $('trk').classList.toggle('locked', !canSkip())
-    $('qbtn').classList.toggle('on', S.qpin)
-    $('qbtn').dataset.tip = S.qpin ? 'The queue is pinned (its pin unpins it)' : 'Queue (double-click to pin it to the side)'
+    $('qbtn').classList.toggle('on', qSide())
+    $('qbtn').dataset.tip = qSide() ? 'Hide the queue (it stays pinned)' : S.qpin ? 'The queue (pinned to the side)' : 'Queue (double-click to pin it to the side)'
     for (const b of document.querySelectorAll('.moarbtn')) b.dataset.tip = MOAR.mode === 'artist' ? 'Another song by this artist, next' : 'A song that sounds like this one, next'
     renderQueue(); renderInfo()
     if (S.full) renderFull()
@@ -985,16 +989,17 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 
   // ---------- the queue: a popover, or pinned to the side ----------
   function anchorQueue() { for (const id of ['path', 'moarpop']) $(id).hidden = true; $('queue').hidden = false; renderQueue() }
-  // A click opens (or closes) the popover; a double-click pins it to the side. (The browser's own
-  // double-click, so it goes by the system's double-click speed; a double-click's second click is left to it.)
+  // A click shows or hides it (pinned: beside the page; else the popover); a double-click pins it and
+  // shows it. (The browser's own double-click, so it goes by the system's double-click speed; a
+  // double-click's second click is left to it.)
   $('qbtn').onclick = (e) => {
     if (e.detail > 1) return
-    if (S.qpin) return // pinned: it stays (its own pin unpins it)
+    if (S.qpin) { qShow = !qShow; savePins(); $('qside').classList.toggle('on', qSide()); return renderNow() }
     const q = $('queue')
     if (q.hidden) anchorQueue(); else q.hidden = true
   }
   $('qbtn').ondblclick = () => setPin(true)
-  function setPin(v) { S.qpin = v; savePins(); $('queue').hidden = true; $('qside').classList.toggle('on', v); renderMock(); renderNow() }
+  function setPin(v) { S.qpin = qShow = v; savePins(); $('queue').hidden = true; $('qside').classList.toggle('on', v); renderMock(); renderNow() } // (unpinning hides it too)
   // Like Plexamp: the next dozen or so, and what's played (faded, above it) to go back to; an album shows all of it.
   const AHEAD = 12
   // A radio that can't be skipped keeps its order to itself: the next song shows once this one is
@@ -1018,7 +1023,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   // The list opens (and moves on) with the song playing near its top, what's played just above it.
   let qShownAt = { queue: -1, qin: -1 }
   function renderQueue() {
-    for (const [id, show, pinned] of [['queue', !$('queue').hidden, false], ['qin', S.qpin, true]]) {
+    for (const [id, show, pinned] of [['queue', !$('queue').hidden, false], ['qin', qSide(), true]]) {
       if (!show) { qShownAt[id] = -1; continue }
       const box = $(id); box.innerHTML = queueHtml(pinned); box.classList.toggle('paused', !playing)
       if (qShownAt[id] !== at) { qShownAt[id] = at; const cur = box.querySelector('.qi.now'); if (cur) box.scrollTop = cur.offsetTop - 96 }
@@ -1231,29 +1236,30 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   // Opened from the bar; it closes itself after 30 seconds (held while the pointer is on it) unless
   // it's pinned (its pin, or a double-click on the bar's button). A pinned queue sits to its left.
   let infoKey = ''
-  function setInfo(v) { S.info = v; savePins(); renderMock(); renderInfo(); tick() }
+  function setI(show, pin = iPin) { iShow = show; iPin = pin; S.info = !show ? 'off' : pin ? 'pin' : 'open'; savePins(); renderMock(); renderInfo(); tick() }
+  function setInfo(v) { if (v === 'off') setI(false); else setI(true, v === 'pin') } // (the strip's Off / Open / Pinned)
   function renderInfo() {
-    const on = S.info === 'pin' || (S.info === 'open' && S.np !== 'off'), b = $('ibtn')
+    const on = iShow && (iPin || S.np !== 'off'), b = $('ibtn')
     $('iside').classList.toggle('on', on); b.classList.toggle('on', on)
-    b.dataset.tip = S.info === 'pin' ? 'About and lyrics is pinned (its pin unpins it)' : on ? 'Close About and lyrics' : 'About and lyrics (double-click to pin it)'
-    $('itimer').hidden = S.info !== 'open'
+    b.dataset.tip = on ? `Hide About and lyrics${iPin ? ' (it stays pinned)' : ''}` : iPin ? 'About and lyrics (pinned)' : 'About and lyrics (double-click to pin it)'
+    $('itimer').hidden = !on || iPin
     if (!on) return
-    const n = now(), tab = S.itab, pin = S.info === 'pin'
+    const n = now(), tab = S.itab, pin = iPin
     $('iin').dataset.tab = tab
     $('itabs').innerHTML = ['about', 'lyrics'].map((k) => `<button type="button" role="tab" data-itab="${k}" aria-selected="${k === tab}">${k === 'about' ? 'About' : 'Lyrics'}</button>`).join('') +
       `<span class="sp"></span><button class="ib sm ${pin ? 'on' : ''}" type="button" data-ipin data-tip="${pin ? 'Unpin (then it closes after 30 seconds)' : 'Pin it here'}">${pin ? ICON.unpin : ICON.pin}</button>` +
-      (pin ? '' : `<button class="ib sm" type="button" data-iclose data-tip="Close">${ICON.chevR}</button>`)
+      `<button class="ib sm" type="button" data-iclose data-tip="${pin ? 'Hide (it stays pinned)' : 'Close'}">${ICON.chevR}</button>`
     const k = tab === 'about' ? `about|${n.album.artist}|${n.album.id}` : `lyrics|${n.key}|${lyricKind(n)}|${lyrSearching}`
     if (k === infoKey) return
     infoKey = k; $('iflag').style.backgroundImage = flagCss(n); $('ibody').innerHTML = panelHtml(tab, n); $('ibody').scrollTop = 0
   }
-  $('ibtn').onclick = (e) => { if (e.detail <= 1 && S.info !== 'pin') setInfo(S.info === 'off' ? 'open' : 'off') } // (as the queue's: a double-click pins it; pinned, it stays)
-  $('ibtn').ondblclick = () => setInfo('pin')
-  $('itimer').addEventListener('animationend', () => { if (S.info === 'open') setInfo('off') })
+  $('ibtn').onclick = (e) => { if (e.detail <= 1) setI(!iShow) } // (as the queue's: a double-click pins it and shows it)
+  $('ibtn').ondblclick = () => setI(true, true)
+  $('itimer').addEventListener('animationend', () => { if (!iPin) setI(false) })
   $('iin').addEventListener('click', (e) => {
     const tb = e.target.closest('[data-itab]'); if (tb) { S.itab = tb.dataset.itab; renderInfo(); return tick() }
-    if (e.target.closest('[data-ipin]')) return setInfo(S.info === 'pin' ? 'open' : 'pin')
-    if (e.target.closest('[data-iclose]')) return setInfo('off')
+    if (e.target.closest('[data-ipin]')) return setI(true, !iPin) // (unpinned, it closes after 30 seconds)
+    if (e.target.closest('[data-iclose]')) return setI(false)
     panelClick(e)
   })
   for (const ev of ['wheel', 'touchmove']) $('ibody').addEventListener(ev, () => (userScrollAt = performance.now()), { passive: true })
@@ -1314,7 +1320,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
       if (open) $(open).hidden = true
       else if (S.full && S.panel) setPanel('')
       else if (S.full) closeFull()
-      else if (S.info === 'open') setInfo('off')
+      else if (iShow && !iPin) setI(false)
     }
     if (e.key === ' ' && e.target === document.body) { e.preventDefault(); playing = !playing; renderNow() }
   })
