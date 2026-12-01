@@ -12,13 +12,16 @@
   the time just runs. The strip at the top switches states (an album, a playlist, a radio, or a
   radio that can't be skipped), and the tuning box (draggable) sets how the bar changes shape
   into the mini player and back; neither is part of the design.
-  Part 2 (to come): the music home with widgets, the sidebar, the quick-actions menu, the
-  radio station editor, sharing, the mix tape and CD, the Settings tabs.
+  Part 2: the music home (widgets, edited on the page), the sidebar, the quick-actions menu
+  (1-tap or 2-tap), radio stations and their editor, Settings (App, Player, Common), sharing an
+  album or a song (and the page the link opens), and the mix tape and the burned CD (made from a
+  playlist; the page their link opens).
   A link can open a state: #mode=play&np=m&full=1&side=back&panel=lyrics&theme=light&from=noskip&cover=right
+  (and part 2's: #mode=play&page=radios&tap=two, #view=tape, #view=cd, #mode=play&page=settings&stab=common)
 -->
 <title>Play mode mockup</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Caveat:wght@500;700&family=Permanent+Marker&display=swap">
 <style>
 :root {
   --bg: #17181c; --surface: #1f2025; --surface-2: #292a30; --border: #34353c;
@@ -312,7 +315,7 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .dlg .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
 .dlg .linkbox { display: flex; gap: 6px; align-items: center; padding: 5px 5px 5px 12px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
 .dlg .linkbox input { all: unset; flex: 1; min-width: 0; font-size: 13px; font-family: ui-monospace, monospace; color: var(--text); }
-.app.public > :not(#pub, #toast) { display: none !important; }
+.app.public > :not(#pub, #tpub, #toast) { display: none !important; }
 .full.pub { animation: none; }
 .pub .ptop { position: absolute; z-index: 6; top: 16px; left: 22px; right: 22px; display: flex; align-items: center; justify-content: space-between; color: rgb(var(--ink) / .75); font-size: 13px; }
 .pub .ptop .logo { color: rgb(var(--ink)); font-size: 16px; }
@@ -321,6 +324,88 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .pub .pfoot { position: absolute; left: 0; right: 0; bottom: 16px; z-index: 6; text-align: center; font-size: 12px; color: rgb(var(--ink) / .55); }
 .pub .pfoot b { color: rgb(var(--ink) / .8); font-weight: 600; }
 .pub .side-info .btns { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- part 2: the mix tape and the burned CD: made from a playlist, opened from a link ---------- */
+.hand { font-family: 'Caveat', cursive; }
+.marker { font-family: 'Permanent Marker', cursive; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.case { --w: 440px; --h: 290px; position: relative; width: var(--w); height: var(--h); transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); cursor: pointer; }
+.case.cd { --w: 350px; --h: 310px; }
+.case:not(.open):hover { transform: translateY(-4px); }
+.case.open { transform: translateX(calc(var(--w) / 2)) rotateX(14deg); cursor: default; }
+.case .lid { position: absolute; inset: 0; z-index: 2; transform-origin: left center; transform-style: preserve-3d; transition: transform 1.1s cubic-bezier(.6, .05, .3, 1); }
+.case.open .lid { transform: translateX(-6px) rotateY(-174deg); }
+.case .lid > div { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border-radius: 6px; overflow: hidden; }
+.case .lid .bk { transform: rotateY(180deg); }
+.case .fr { box-shadow: 0 24px 60px rgba(0,0,0,.5); }
+.case .fr::after, .case .bk::after { content: ''; position: absolute; inset: 0; border-radius: 6px; box-shadow: inset 0 0 0 7px rgba(255,255,255,.14), inset 0 0 0 8px rgba(0,0,0,.25); background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.16) 38%, transparent 46%); pointer-events: none; }
+.case .bk::after { background: linear-gradient(245deg, transparent 30%, rgba(255,255,255,.14) 38%, transparent 46%); }
+.case .tray { position: absolute; inset: 0; border-radius: 6px; background: linear-gradient(rgba(255,255,255,.06), rgba(0,0,0,.1)), rgba(52,54,60,.82); box-shadow: inset 0 0 0 7px rgba(255,255,255,.1), inset 0 0 0 8px rgba(0,0,0,.3), 0 24px 60px rgba(0,0,0,.45); display: grid; place-items: center; }
+/* the hinge, where the lid meets the base */
+.case .tray::after { content: ''; position: absolute; z-index: 3; left: -7px; top: 9%; bottom: 9%; width: 9px; border-radius: 3px; background: repeating-linear-gradient(rgba(220,222,228,.5) 0 16%, rgba(220,222,228,.12) 16% 25%); box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+.case.cd .tray { background: #121214; }
+.case.cd .tray::before { content: ''; position: absolute; width: 22%; aspect-ratio: 1; border-radius: 50%; background: repeating-conic-gradient(#2a2a2e 0 10deg, #1c1c20 10deg 20deg); }
+.case .tray > * { filter: drop-shadow(0 6px 10px rgba(0,0,0,.45)); }
+.jfront { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); }
+.jfront img { width: 100%; height: 56%; object-fit: cover; display: block; }
+.jfront .words { flex: 1; padding: 6px 20px 10px; display: flex; flex-direction: column; justify-content: center; }
+.jfront .ttl { font-size: 42px; line-height: 1; font-weight: 700; }
+.jfront .note { font-size: 22px; opacity: .85; margin-top: 4px; }
+.case.cd .jfront .ttl { font-family: 'Permanent Marker', cursive; font-size: 30px; font-weight: 400; }
+.case.cd .jfront { border-left: 14px solid rgba(0,0,0,.18); }
+.jlist { position: absolute; inset: 0; padding: 18px 22px; background: var(--paper) repeating-linear-gradient(transparent 0 27px, color-mix(in srgb, var(--ink) 14%, transparent) 27px 28px); background-position: 0 14px; color: var(--ink); font-family: 'Caveat', cursive; font-size: 19px; line-height: 28px; overflow: hidden; }
+.jlist .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+.jlist .cols { grid-template-columns: 1fr; font-size: calc(var(--lh) * .7); line-height: var(--lh); }
+.jlist .cols.two { grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.jlist .cols h6 { font-size: calc(var(--lh) * .8); }
+.jlist { padding: 14px 16px; background-image: none; }
+.jlist ol, .jlist h6 { background: repeating-linear-gradient(transparent 0 calc(var(--lh) - 1px), color-mix(in srgb, var(--ink) 14%, transparent) calc(var(--lh) - 1px) var(--lh)); }
+.jlist h6 { margin: 0; font-size: 22px; font-weight: 700; font: inherit; font-weight: 700; text-decoration: underline; }
+.jlist ol { margin: 0; padding: 0; list-style: none; counter-reset: n; }
+.jlist li { counter-increment: n; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; border-radius: 3px; }
+.jlist li::before { content: counter(n) '. '; opacity: .7; }
+.jlist li.now { background: linear-gradient(transparent 52%, rgba(255, 214, 0, .55) 52%, rgba(255, 214, 0, .55) 90%, transparent 90%); font-weight: 700; }
+.cass { width: 92%; display: block; }
+.cass .reel { animation: spin 2.6s linear infinite; animation-play-state: paused; transform-box: view-box; }
+.tpub.playing .cass .reel, .tprev.playing .cass .reel { animation-play-state: running; }
+.discwrap { position: relative; width: 88%; aspect-ratio: 1; }
+.disc { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, transparent 0 7.6%, rgba(255,255,255,.45) 7.6% 8.6%, #c9cdd3 8.6% 15.5%, rgba(0,0,0,.12) 15.5% 16%, var(--dtop) 16%); -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); animation: spin 1.8s linear infinite; animation-play-state: paused; display: grid; place-items: center; }
+.tpub.playing .disc { animation-play-state: running; }
+.disc .dw { position: absolute; left: 14%; right: 14%; top: 14%; transform: rotate(-7deg); text-align: center; color: var(--ink); }
+.disc .dw b { display: block; font-family: 'Permanent Marker', cursive; font-weight: 400; font-size: 28px; line-height: 1.05; }
+.disc .dw span { display: block; font-family: 'Caveat', cursive; font-size: 19px; margin-top: 2px; }
+.dsheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; -webkit-mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); mask: radial-gradient(circle, transparent 0 7.5%, #000 7.7%); background: conic-gradient(from 25deg, rgba(255,255,255,0) 0deg, rgba(255,255,255,.4) 25deg, rgba(255,255,255,0) 55deg, rgba(255,255,255,0) 180deg, rgba(255,255,255,.3) 210deg, rgba(255,255,255,0) 240deg); mix-blend-mode: soft-light; box-shadow: inset 0 0 0 1px rgba(255,255,255,.35); }
+.tpub { position: absolute; inset: 0; z-index: 40; overflow: hidden; color: #f1efe9; background: radial-gradient(120% 90% at 50% 20%, #2b2a2e, #121214); }
+.tpub .ptop { position: absolute; z-index: 6; top: 16px; left: 22px; right: 22px; display: flex; align-items: center; justify-content: space-between; color: rgba(241,239,233,.75); font-size: 13px; }
+.tpub .ptop .logo { color: #f1efe9; font-size: 16px; }
+.tpub .tstage { position: absolute; inset: 60px 0 150px; display: grid; place-items: center; perspective: 2200px; }
+.tpub .tctl { position: absolute; left: 0; right: 0; bottom: 56px; display: grid; justify-items: center; gap: 10px; }
+.tpub .hint2 { font-family: 'Caveat', cursive; font-size: 26px; color: rgba(241,239,233,.8); }
+.tpub .deck { display: flex; align-items: center; gap: 10px; }
+.tpub .deck .ib { color: rgba(241,239,233,.8); width: 42px; height: 42px; }
+.tpub .deck .ib:hover { background: rgba(255,255,255,.1); color: #fff; }
+.tpub .deck .ib.big { width: 54px; height: 54px; background: #f1efe9; color: #111; }
+.tpub .nowl { font-size: 13px; color: rgba(241,239,233,.75); } .tpub .nowl b { color: #fff; }
+.tpub .tline { width: 300px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); overflow: hidden; } .tpub .tline i { display: block; height: 100%; background: #f1efe9; width: 0; }
+.tpub .pfoot { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 12px; color: rgba(241,239,233,.5); }
+.tmaker .ed { grid-template-columns: minmax(0, 600px) 360px; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatches button { all: unset; cursor: pointer; width: 30px; height: 30px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); outline: 2px solid transparent; outline-offset: 2px; }
+.swatches button[aria-pressed="true"] { outline-color: var(--accent); }
+.swl { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.tsongs { counter-reset: n; display: grid; gap: 1px; }
+.tsongs .ts { display: flex; align-items: center; gap: 10px; padding: 5px 6px; border-radius: 8px; font-size: 13px; }
+.tsongs .ts:hover { background: var(--surface-2); }
+.tsongs .ts::before { counter-increment: n; content: counter(n); width: 18px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tsongs .ts img { width: 32px; height: 32px; border-radius: 4px; }
+.tsongs .ts .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .tsongs .ts .tt span { color: var(--muted); }
+.tsongs .ts .d { color: var(--muted); font-variant-numeric: tabular-nums; }
+.tsongs .sideb { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 6px 4px; }
+.tsum { display: flex; justify-content: space-between; color: var(--muted); font-size: 12.5px; margin: 8px 6px 0; }
+.tsum .warn { color: #e9b65b; }
+.tprev { position: sticky; top: 0; display: grid; justify-items: center; gap: 14px; padding: 18px 0; }
+.tprev .case { transform: scale(.74); transform-origin: top center; margin-bottom: calc(var(--h) * -.26); cursor: default; }
+.tprev .case:hover { transform: scale(.74); }
 
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
@@ -694,6 +779,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   <div class="pop wpick" id="wpick" hidden></div>
   <div class="pop qmenu" id="qmenu" role="menu" hidden></div>
   <div class="full pub" id="pub" hidden></div>
+  <div class="tpub" id="tpub" hidden></div>
   <div class="dlgwrap" id="dlg" hidden></div>
   <div class="full" id="full" hidden></div>
   <div class="tune" id="tune" hidden></div>
@@ -872,7 +958,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     ['mode', 'Mode', () => [['app', 'Explore'], ['play', 'Play']]],
     ['np', 'Player', () => [['bar', 'Bar'], ['s', 'Mini S'], ['m', 'Mini M'], ['l', 'Mini L'], ['off', 'Nothing playing']]],
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
-    ['view', 'Showing', () => [['app', 'The app'], ['album', 'A shared album'], ['song', 'A shared song']]],
+    ['view', 'Showing', () => [['app', 'The app'], ['album', 'A shared album'], ['song', 'A shared song'], ['tape', 'A mix tape'], ['cd', 'A CD']]],
     ['tap', 'Tapping', () => [['one', '1-tap'], ['two', '2-tap']]],
     ['addr', 'App address', () => [['https', 'https'], ['http', 'http']]],
     ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
@@ -924,7 +1010,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   function renderShell() {
     const play = S.mode === 'play', other = 'Explore'
     $('nav').innerHTML = play
-      ? PAGES.map(([k, n]) => `<a href="#" data-page="${k}" class="${S.page === k || (S.page === 'station' && k === 'radios') ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
+      ? PAGES.map(([k, n]) => `<a href="#" data-page="${k}" class="${S.page === k || (S.page === 'station' && k === 'radios') || (S.page === 'tape' && k === 'playlists') ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
       : [['home', 'Home'], ['albums', 'Library'], ['history', 'History'], ['gigs', 'Gigs'], ['settings', 'Settings']].map(([k, n]) => `<a href="#" data-page="${k === 'settings' ? 'settings' : 'home'}" class="${(S.page === 'settings' ? k === 'settings' : k === 'albums') ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
     $('switch').className = 'switch ' + (play ? 'to-app' : 'to-play')
     $('switch').innerHTML = play ? `← ${other}` : `${ICON.play.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')} Play`
@@ -1086,7 +1172,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('knob').style.left = p * 100 + '%'; drawPlayed()
     const fp = $('ffill'); if (fp) { fp.style.width = p * 100 + '%'; $('fknob').style.left = p * 100 + '%'; $('fcur').textContent = fmt(t); $('fdur').textContent = fmt(n.len) }
     tickLyrics()
-    if (S.view !== 'app') pubTick()
+    if (S.view !== 'app') { pubTick(); tapeTick() }
   }
   $('pp').onclick = $('minipp').onclick = () => { playing = !playing; renderNow() }
   $('next').onclick = () => skip(1); $('prev').onclick = prev
@@ -1745,6 +1831,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (k === 'station') { const st = STATIONS.find((x) => x.id === id); return st && { name: st.name, sub: 'Radio · ' + stationLine(st), img: artFor(st.seed, st.name, 'Radio') } }
     if (k === 'mix') { const m = MIXES.find((x) => x.id === id); return { name: m.name, sub: 'Mix', img: ALBUMS[m.albums[0]].src } }
     if (k === 'track') { const x = trackByKey(id); return { name: x.title, sub: x.album.artist, img: x.album.src } }
+    if (k === 'tape') return { name: TAPE.title || 'A mix', sub: `${TAPE.kind === 'tape' ? 'A mix tape' : 'A CD'} · ${TAPE.tracks.length} songs`, img: TAPE.pic != null ? artFor(TAPE.pic, '', '') : ALBUMS[0].src }
     if (k === 'plexradio') { const [n, a] = PLEX_RADIOS[+id]; return { name: n, sub: a, img: artFor(200 + +id * 13, n, 'Plex') } }
   }
   function renderSide() {
@@ -1895,7 +1982,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     e.preventDefault(); openMenu(it.dataset.item, it, e)
   })
 
-  function openTapeMaker(ref, kind) { toast(`${kind === 'tape' ? 'A mix tape' : 'A CD'} of ${refInfo(ref).name}: coming in this part`) }
+
 
   // ---------- radio stations: the page, and the editor ----------
   // A station: what it plays from, a DJ, what it leaves out, three dials, and (for "a real radio")
@@ -2089,9 +2176,9 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const shareHost = 'https://music.tail1234.ts.net'
   const token = () => Array.from({ length: 22 }, () => 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 57)]).join('')
   function openShare(ref) {
-    const f = refInfo(ref), kind = ref.startsWith('album') ? 'album' : 'song'
+    const f = refInfo(ref), kind = ref.startsWith('album') ? 'album' : ref.startsWith('tape') ? TAPE.kind : 'song'
     const d = $('dlg'); d.hidden = false; hideTip()
-    d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Share ${f.name}"><div class="qh"><img src="${f.img}" alt=""><div><b>Share ${f.name}</b><span>${kind === 'album' ? `An album by ${f.sub}` : `A song by ${f.sub}`}</span></div></div>
+    d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Share ${f.name}"><div class="qh"><img src="${f.img}" alt=""><div><b>Share ${f.name}</b><span>${kind === 'album' ? `An album by ${f.sub}` : kind === 'song' ? `A song by ${f.sub}` : f.sub}</span></div></div>
       <p>Anyone with the link can listen to it, without logging in, but not download it. You can revoke it whenever you like.</p>
       <div class="srow"><div><b>The link lasts</b></div><div class="ctl"><select id="shexp">${[['never', 'Until you revoke it'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']].map(([v, l]) => `<option value="${v}" ${SET.expiry === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div id="shout"></div>
@@ -2122,11 +2209,13 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     S.view = v; pubKey = ''
     if (v === 'album') { srcAlbum = ALBUMS[0]; S.from = 'album'; queue = albumQueue(ALBUMS[0]); at = 0 }
     if (v === 'song') { const x = ON_REPEAT[1]; S.from = 'album'; srcAlbum = x.album; queue = [{ ...x, by: '' }]; at = 0 }
+    if (v === 'tape' || v === 'cd') { TAPE.kind = v; fitTape(); S.from = 'playlist'; srcLabel = TAPE.title; queue = TAPE.tracks.map((k) => ({ ...trackByKey(k), by: '' })); at = 0; tapeOpen = false }
     if (v !== 'app') { t = 0; playing = false; S.side = 'front'; S.full = false; closeMenu(); for (const id of ['queue', 'path', 'moarpop', 'wpick']) $(id).hidden = true }
     else if (S.np === 'off') S.np = 'bar'
     apply()
   }
   function renderPub() {
+    renderTapePage()
     const pub = $('pub'), on = S.view !== 'app' && S.view !== 'tape' && S.view !== 'cd'
     $('app').classList.toggle('public', S.view !== 'app')
     pub.hidden = !on; if (!on) return
@@ -2162,6 +2251,162 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     $('pfill').style.width = p * 100 + '%'; $('pknob').style.left = p * 100 + '%'; $('pcur').textContent = fmt(t); $('pdur').textContent = fmt(n.len)
   }
 
+  // ---------- the mix tape and the burned CD ----------
+  // Made from a playlist (at most 20 songs), written on by hand, in the colours you pick. The link
+  // opens it closed in its case; a click opens it (the inside of the card is the track list) and it plays.
+  const SHELLS = { cream: ['#e9e1cf', '#b8ad96'], black: ['#1d1d20', '#3b3b42'], smoke: ['#5b6068', '#33363c'], red: ['#b83a32', '#7e221d'], blue: ['#2f5f9e', '#1d3f6c'] }
+  const DISCS = { silver: '#d4d8dd', gold: '#d9bf74', white: '#eeede8' }
+  const PAPERS = { white: '#f6f4ee', cream: '#efe3c6', kraft: '#c9a878', blue: '#dbe6ee' }
+  const INKS = { black: '#22222a', blue: '#1f3a93', red: '#b3261e', green: '#1e6b45' }
+  const TAPE = { kind: 'tape', list: 'p3', title: 'For Ana', note: 'winter 2026 · love, Sam', shell: 'cream', disc: 'silver', paper: 'cream', ink: 'blue', pic: 7, tracks: [] }
+  // What fits: a 90-minute cassette (45 minutes a side), or a 74-minute CD-R.
+  const CAP = { tape: 90 * 60, cd: 74 * 60 }
+  const plSongs = (pl) => mixQueue(pl.seed, Math.min(pl.count, 40), '')
+  const SIDE_LEN = 45 * 60 // (a tape fills side A first, then side B; what doesn't fit at the end of a side waits for the next)
+  function fillFor(pl, kind) {
+    const out = []; let a = 0, b = 0, onB = kind === 'cd'
+    for (const x of plSongs(pl)) {
+      if (kind === 'cd') { if (b + x.len > CAP.cd) break; b += x.len; out.push(x.key); continue }
+      if (!onB && a + x.len <= SIDE_LEN) { a += x.len; out.push(x.key) } else { onB = true; if (b + x.len > SIDE_LEN) break; b += x.len; out.push(x.key) }
+    }
+    return out
+  }
+  const sideB = (keys = TAPE.tracks) => { const list = keys.map(trackByKey), k = sideSplit(list); return list.slice(k).reduce((a, x) => a + x.len, 0) }
+  const fits = (keys) => TAPE.kind === 'cd' ? tapeLen(keys) <= CAP.cd : sideB(keys) <= SIDE_LEN
+  const tapeLen = (keys = TAPE.tracks) => keys.reduce((a, k) => a + trackByKey(k).len, 0)
+  TAPE.tracks = fillFor(PLAYLISTS.find((x) => x.id === TAPE.list), TAPE.kind)
+  let tapeOpen = false
+  const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  const tapeSongs = () => TAPE.tracks.map(trackByKey)
+  function sideSplit(list) { let acc = 0, k = 0; while (k < list.length && acc + list[k].len <= 45 * 60) acc += list[k++].len; return k } // side A: as many as fit in 45 minutes
+  function cassetteSvg(T, where) {
+    const [body, edge] = SHELLS[T.shell], ink = INKS[T.ink], paper = PAPERS[T.paper]
+    const screws = [[16, 16], [384, 16], [16, 240], [384, 240]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.5" fill="${edge}"/><path d="M${x - 2.6} ${y}h5.2" stroke="${body}" stroke-width="1.3"/>`).join('')
+    const teeth = (cx) => [0, 60, 120, 180, 240, 300].map((a) => `<rect x="${cx - 1.6}" y="${123 - 13}" width="3.2" height="5" fill="#2a2420" transform="rotate(${a} ${cx} 123)"/>`).join('')
+    const reel = (cx) => `<g class="reel" style="transform-origin:${cx}px 123px"><circle cx="${cx}" cy="123" r="14" fill="#f2efe8"/><circle cx="${cx}" cy="123" r="6" fill="#2a2420"/>${teeth(cx)}</g>`
+    return `<svg class="cass" viewBox="0 0 400 256" aria-hidden="true">
+      <defs><clipPath id="cwin-${where}"><rect x="110" y="97" width="180" height="52" rx="26"/></clipPath></defs>
+      <rect x="2" y="2" width="396" height="252" rx="14" fill="${body}" stroke="${edge}" stroke-width="2"/>${screws}
+      <rect x="26" y="22" width="348" height="150" rx="8" fill="${paper}"/>
+      <rect x="26" y="22" width="348" height="24" rx="8" fill="${T.pic != null ? `hsl(${(T.pic * 47) % 360} 45% 55%)` : ink}" opacity=".8"/><rect x="26" y="38" width="348" height="8" fill="${paper}"/>
+      <text x="42" y="80" font-family="Caveat" font-weight="700" font-size="32" fill="${ink}">${esc(T.title)}</text>
+      <text x="358" y="80" text-anchor="end" font-family="system-ui, sans-serif" font-weight="800" font-size="22" fill="${ink}" opacity=".65" id="cside">A</text>
+      <text x="358" y="164" text-anchor="end" font-family="system-ui, sans-serif" font-weight="800" font-size="15" letter-spacing="1" fill="${ink}" opacity=".5">90</text>
+      <rect x="104" y="91" width="192" height="64" rx="32" fill="#2a2420"/>
+      <g clip-path="url(#cwin-${where})"><rect x="104" y="91" width="192" height="64" fill="#3b312b"/><circle id="packL" cx="150" cy="123" r="38" fill="#5a3c2a"/><circle id="packR" cx="250" cy="123" r="20" fill="#5a3c2a"/></g>
+      ${reel(150)}${reel(250)}
+      <path d="M86 254 L106 204 H294 L314 254" fill="${edge}" opacity=".55"/><circle cx="140" cy="230" r="6" fill="#2a2420"/><circle cx="260" cy="230" r="6" fill="#2a2420"/><rect x="188" y="222" width="24" height="14" rx="2" fill="#2a2420"/>
+    </svg>`
+  }
+  function caseHtml(T, open, where = 'page') {
+    const tape = T.kind === 'tape', songs = tapeSongs(), split = tape ? sideSplit(songs) : songs.length
+    const short = !tape && songs.length > 11 // (two columns on a CD's card: just the songs' names)
+    const li = (x, i) => `<li data-ti="${i}" title="${esc(x.title)} – ${esc(x.album.artist)}">${esc(x.title)}${short ? '' : ` <span style="opacity:.7">– ${esc(x.album.artist)}</span>`}</li>`
+    // The writing gets smaller as the list gets longer, so it all fits on the card (a long CD list: two columns).
+    const two = tape || songs.length > 11, half = tape ? split : Math.ceil(songs.length / 2)
+    const rows = two ? Math.max(half, songs.length - half) + (tape ? 1 : 0) : songs.length, lh = Math.max(14, Math.min(28, Math.floor(((tape ? 290 : 310) - 34) / rows)))
+    const head = (h) => tape ? `<h6>${h}</h6>` : ''
+    const list = `<div class="cols ${two ? 'two' : ''}" style="--lh:${lh}px">` + (two
+      ? `<div>${head('Side A')}<ol>${songs.slice(0, half).map(li).join('')}</ol></div><div>${head('Side B')}<ol style="counter-reset:n ${half}">${songs.slice(half).map((x, k) => li(x, k + half)).join('')}</ol></div>`
+      : `<ol>${songs.map(li).join('')}</ol>`) + '</div>'
+    const front = `<div class="jfront">${T.pic != null ? `<img src="${artFor(T.pic, '', '')}" alt="">` : ''}<div class="words"><div class="ttl hand">${esc(T.title)}</div><div class="note hand">${esc(T.note)}</div></div></div>`
+    const inside = tape ? cassetteSvg(T, where) : `<div class="discwrap"><div class="disc"><div class="dw"><b>${esc(T.title)}</b><span>${esc(T.note)}</span></div></div><div class="dsheen"></div></div>`
+    return `<div class="case ${tape ? 'tape' : 'cd'} ${open ? 'open' : ''}" style="--paper:${PAPERS[T.paper]};--ink:${INKS[T.ink]};--dtop:${DISCS[T.disc]}" role="button" tabindex="0" aria-label="${tape ? 'The mix tape' : 'The CD'}: open it">
+      <div class="tray">${inside}</div><div class="lid"><div class="fr">${front}</div><div class="bk"><div class="jlist">${list}</div></div></div></div>`
+  }
+  // The page the link opens
+  let tapeKey = ''
+  function renderTapePage() {
+    const box = $('tpub'), on = S.view === 'tape' || S.view === 'cd'
+    box.hidden = !on; if (!on) { tapeKey = ''; return }
+    $('app').classList.add('public')
+    const tape = S.view === 'tape', key = S.view + JSON.stringify(TAPE)
+    if (tapeKey !== key) {
+      tapeKey = key
+      box.innerHTML = `<header class="ptop"><div class="logo"><i></i>Plekstender</div><span>Sam ${tape ? 'made you a mix tape' : 'burned you a CD'}</span></header>
+        <div class="tstage">${caseHtml(TAPE, tapeOpen)}</div>
+        <div class="tctl" id="tctl"></div>
+        <div class="pfoot">Listen only: there's nothing to download · the link works until <b>Dec 24</b> · made with Plekstender</div>`
+      const cs = box.querySelector('.case') // (the maker's preview has one too: always look inside this page)
+      cs.onclick = (e) => {
+        if (!tapeOpen) { tapeOpen = true; cs.classList.add('open'); setTimeout(() => { playing = true; renderNow() }, 900); return renderTapeCtl() }
+        const li = e.target.closest('.jlist li'); if (li) { at = +li.dataset.ti; t = 0; playing = true; renderNow() }
+      }
+      cs.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && !tapeOpen) { e.preventDefault(); cs.click() } }
+    }
+    box.classList.toggle('playing', playing)
+    box.querySelectorAll('.jlist li').forEach((li) => li.classList.toggle('now', tapeOpen && +li.dataset.ti === at))
+    renderTapeCtl(); tapeTick()
+  }
+  function renderTapeCtl() {
+    const c = $('tctl'); if (!c) return
+    if (!tapeOpen) { c.innerHTML = `<div class="hint2">${S.view === 'tape' ? 'Open the case' : 'Open the case'} ↑</div>`; return }
+    const n = now(), split = sideSplit(tapeSongs()), side = S.view === 'tape' ? (at < split ? 'Side A' : 'Side B') + ' · ' : ''
+    c.innerHTML = `<div class="deck"><button class="ib" type="button" id="tprev" data-tip="${S.view === 'tape' ? 'Rewind' : 'Previous'}">${ICON.prev}</button><button class="ib big" type="button" id="tpp" data-tip="${playing ? 'Pause' : 'Play'}">${playing ? ICON.pause : ICON.play}</button><button class="ib" type="button" id="tnext" data-tip="${S.view === 'tape' ? 'Fast forward' : 'Next'}">${ICON.next}</button></div>
+      <div class="tline"><i id="tfill"></i></div><div class="nowl">${side}${at + 1}. <b>${esc(n.title)}</b> · ${esc(n.album.artist)}</div>`
+    $('tpp').onclick = () => { playing = !playing; renderNow() }; $('tnext').onclick = () => skip(1); $('tprev').onclick = prev
+  }
+  function tapeTick() {
+    if ($('tpub').hidden || !tapeOpen) return
+    const n = now(); if ($('tfill')) $('tfill').style.width = Math.min(1, t / n.len) * 100 + '%'
+    const q = (id) => $('tpub').querySelector('#' + id)
+    if (S.view !== 'tape' || !q('packL')) return
+    const songs = tapeSongs(), split = sideSplit(songs), a = at < split ? 0 : split, b = at < split ? split : songs.length
+    const len = songs.slice(a, b).reduce((s, x) => s + x.len, 0), done = songs.slice(a, at).reduce((s, x) => s + x.len, 0) + t, f = Math.min(1, done / len)
+    q('packL').setAttribute('r', 18 + 22 * (1 - f)); q('packR').setAttribute('r', 18 + 22 * f); q('cside').textContent = at < split ? 'A' : 'B'
+  }
+  // Making one
+  function openTapeMaker(ref, kind) {
+    const id = ref.split(':')[1], pl = PLAYLISTS.find((x) => x.id === id)
+    if (TAPE.list !== id) { TAPE.list = id; TAPE.title = pl.name; TAPE.tracks = fillFor(pl, kind) }
+    TAPE.kind = kind; fitTape(); closeMenu(); S.mode = 'play'; S.page = 'tape'; apply(); $('main').scrollTop = 0
+  }
+  function tapeMakerHtml() {
+    const T = TAPE, tape = T.kind === 'tape', pl = PLAYLISTS.find((x) => x.id === T.list), songs = tapeSongs(), split = tape ? sideSplit(songs) : -1
+    const sw = (k, set) => `<div class="swatches" data-sw="${k}">${Object.entries(set).map(([n, c]) => `<button type="button" data-v="${n}" aria-pressed="${T[k] === n}" style="background:${Array.isArray(c) ? c[0] : c}" data-tip="${n[0].toUpperCase() + n.slice(1)}"></button>`).join('')}</div>`
+    const secs = (list) => list.reduce((a, x) => a + x.len, 0), mm = (v) => `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`
+    const secA = tape ? secs(songs.slice(0, split)) : 0, secB = tape ? secs(songs.slice(split)) : 0
+    const rest = plSongs(pl).filter((x) => !T.tracks.includes(x.key)), room = tape ? SIDE_LEN - secB : CAP.cd - secs(songs)
+    const row = (x, i) => `${i === split ? '<div class="sideb">Side B</div>' : ''}<div class="ts"><img src="${x.album.src}" alt=""><span class="tt">${esc(x.title)} <span>· ${esc(x.album.artist)}</span></span><span class="d">${fmt(x.len)}</span><button class="ib sm" type="button" data-tdel="${x.key}" data-tip="Take it off">${sv('<path d="M6 6l12 12M18 6 6 18"/>', 2.2)}</button></div>`
+    return `<div class="tmaker"><div class="pagehead"><button class="ib" type="button" data-page="playlists" data-tip="Back">${ICON.chevL}</button><h2>${tape ? 'Make a mix tape' : 'Burn a CD'}</h2></div>
+      <div class="ed"><form onsubmit="return false">
+        <div class="fs"><b>A mix tape or a CD</b><p class="fine">From ${esc(pl.name)}. A cassette holds 90 minutes (45 a side), a CD-R 74.</p><div class="segc" data-tseg="kind"><button type="button" data-v="tape" aria-pressed="${tape}">A mix tape</button><button type="button" data-v="cd" aria-pressed="${!tape}">A CD</button></div></div>
+        <div class="fs"><b>Written on it</b><p class="fine">In handwriting, on the card${tape ? ' and the cassette' : ' and the disc'}.</p><input type="text" id="ttitle" value="${esc(T.title)}" maxlength="28" aria-label="Title"><input type="text" id="tnote" value="${esc(T.note)}" maxlength="40" aria-label="Underneath" style="margin-top:8px"></div>
+        <div class="fs"><b>The look</b><p class="fine">The same choices as a playlist's picture, and a pen.</p>
+          <div class="swl"><span>${tape ? 'Cassette' : 'Disc'}</span>${tape ? sw('shell', Object.fromEntries(Object.entries(SHELLS).map(([k, v]) => [k, v]))) : sw('disc', DISCS)}</div>
+          <div class="swl"><span>Paper</span>${sw('paper', PAPERS)}</div><div class="swl"><span>Pen</span>${sw('ink', INKS)}</div>
+          <div class="swl" style="align-items:start"><span>Picture</span><div class="pics"><button type="button" data-tpic="none" aria-pressed="${T.pic == null}" style="display:grid;place-items:center;background:${PAPERS[T.paper]};color:${INKS[T.ink]};font-size:12px">None</button>${[7, 19, 31, 44, 58].map((sd) => `<button type="button" data-tpic="${sd}" aria-pressed="${T.pic === sd}"><img src="${artFor(sd, '', '')}" alt=""></button>`).join('')}</div></div></div>
+        <div class="fs"><b>The songs</b><p class="fine">${rest.length ? `${esc(pl.name)} has ${pl.count} songs: as many as fit are on it. Take some off to put others on.` : `All of ${esc(pl.name)}.`}${tape ? ' Side A is filled first (45 minutes), then side B.' : ''}</p>
+          <div class="tsongs">${songs.map(row).join('')}</div>
+          <div class="tsum"><span>${songs.length} songs · ${mm(room)} left${tape ? ' on side B' : ''}</span><span>${tape ? `<span class="${secA > SIDE_LEN ? 'warn' : ''}">Side A ${mm(secA)}</span> · <span class="${secB > SIDE_LEN ? 'warn' : ''}">Side B ${mm(secB)}</span> of 45:00 each${secA > SIDE_LEN || secB > SIDE_LEN ? ' (a side runs over: take a song off)' : ''}` : `${mm(secs(songs))} of 74:00`}</span></div>
+          ${rest.length ? `<div style="display:flex;gap:8px;margin-top:10px"><select id="tadd" aria-label="A song to put on">${rest.map((x) => `<option value="${x.key}">${esc(x.title)} · ${esc(x.album.artist)}</option>`).join('')}</select><button class="btn" type="button" data-tadd style="margin-top:10px">${ICON.plus} Put it on</button></div>` : ''}</div>
+        <div class="foot"><span class="sp"></span><button class="btn" type="button" data-page="playlists">Cancel</button><button class="btn primary" type="button" data-tlink>${ICON.share} Make the link</button></div>
+      </form><aside class="tprev">${caseHtml(TAPE, false, 'maker')}<button class="btn" type="button" data-topen>${ICON.play} Open it as they will</button></aside></div></div>`
+  }
+  function fitTape() { // (a CD holds less than a tape: what doesn't fit comes off the end)
+    let off = 0; while (!fits(TAPE.tracks)) { TAPE.tracks.pop(); off++ }
+    if (off) toast(`Took ${off} song${off > 1 ? 's' : ''} off the end to fit ${CAP[TAPE.kind] / 60} minutes`)
+  }
+  function rerenderMaker(focus) { const top = $('main').scrollTop; $('main').innerHTML = tapeMakerHtml(); $('main').scrollTop = top; if (focus) { const el = $(focus); el?.focus(); el?.setSelectionRange?.(el.value.length, el.value.length) } }
+  $('main').addEventListener('click', (e) => {
+    if (S.page !== 'tape') return
+    const sg = e.target.closest('[data-tseg] button'); if (sg) { TAPE.kind = sg.dataset.v; fitTape(); return rerenderMaker() }
+    const swb = e.target.closest('[data-sw] button'); if (swb) { TAPE[swb.parentElement.dataset.sw] = swb.dataset.v; return rerenderMaker() }
+    const pc = e.target.closest('[data-tpic]'); if (pc) { TAPE.pic = pc.dataset.tpic === 'none' ? null : +pc.dataset.tpic; return rerenderMaker() }
+    const del = e.target.closest('[data-tdel]'); if (del) { TAPE.tracks = TAPE.tracks.filter((k) => k !== del.dataset.tdel); hideTip(); return rerenderMaker() }
+    if (e.target.closest('[data-tadd]')) {
+      const k = $('tadd').value, left = TAPE.kind === 'cd' ? CAP.cd - tapeLen() : SIDE_LEN - sideB()
+      if (!fits([...TAPE.tracks, k])) return toast(`That won't fit: ${Math.floor(left / 60)} min ${String(left % 60).padStart(2, '0')} s left${TAPE.kind === 'tape' ? ' on side B' : ''}`)
+      TAPE.tracks.push(k); return rerenderMaker()
+    }
+    if (e.target.closest('[data-tlink]')) return shareOn() ? openShare('tape:0') : toast('Public links are off: an admin can turn them on (Settings, Common)')
+    if (e.target.closest('[data-topen]')) return openPub(TAPE.kind)
+  })
+  $('main').addEventListener('input', (e) => {
+    if (S.page !== 'tape') return
+    if (e.target.id === 'ttitle' || e.target.id === 'tnote') { TAPE[e.target.id === 'ttitle' ? 'title' : 'note'] = e.target.value; const c = $('main').querySelector('.tprev'); c.innerHTML = caseHtml(TAPE, false, 'maker') + `<button class="btn" type="button" data-topen>${ICON.play} Open it as they will</button>` }
+  })
+
   // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
   const WIDGETS = {
     recent: { name: 'Recently played', about: 'Albums, mixes and radios you played lately', html: () => `<div class="row">${[0, 9, 4, 1, 7, 3, 12, 5].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
@@ -2183,6 +2428,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (S.page === 'radios') return radiosHtml()
     if (S.page === 'station') return draft ? stationHtml() : radiosHtml()
     if (S.page === 'settings') return settingsHtml()
+    if (S.page === 'tape') return tapeMakerHtml()
     const name = PAGES.find(([k]) => k === S.page)?.[1] ?? S.page
     return `<h2>${name}</h2><p class="hint">Not part of this mockup${S.page === 'albums' ? ': in Play, Albums is the Stage and the crate (the album browser mockup)' : ''}.</p>`
   }
