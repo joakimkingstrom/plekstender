@@ -95,11 +95,58 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .tile { position: relative; cursor: default; }
 .tile img { width: 100%; aspect-ratio: 1; border-radius: 6px; display: block; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
 .tile .t { margin-top: 7px; font-weight: 600; font-size: 13px; }
-.tile .s { color: var(--muted); font-size: 12px; }
+.tile .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .play { position: absolute; right: 8px; top: calc(100% - 92px); width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; opacity: 0; transform: translateY(6px); transition: .18s var(--ease); cursor: pointer; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
 .tile:hover .play { opacity: 1; transform: none; }
 .row { display: grid; grid-auto-flow: column; grid-auto-columns: 150px; gap: 18px; overflow-x: auto; padding-bottom: 6px; }
 .hint { color: var(--muted); font-size: 12px; margin: -6px 0 14px; }
+
+/* ---------- part 2: the music home: widgets, edited on the page ---------- */
+.homehead { display: flex; align-items: center; gap: 6px; margin: 0 0 18px; }
+.homehead h2 { margin: 0; flex: 1; }
+.homehead .done { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 600; font-size: 13px; }
+.homehead .done .icon { width: 15px; height: 15px; }
+#wlist { position: relative; }
+.wdg { position: relative; margin: 0 0 28px; border-radius: 14px; }
+.wdg > header { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; min-height: 26px; }
+.wdg > header h3 { margin: 0; flex: 1; }
+.wdg .tools { display: none; gap: 2px; }
+.home.editing .wdg { margin: 0 -14px 14px; padding: 10px 14px 14px; outline: 1.5px dashed var(--border); outline-offset: -1px; background: color-mix(in srgb, var(--surface) 55%, transparent); }
+.home.editing .wdg .tools { display: flex; }
+.home.editing .wdg .wbody { pointer-events: none; }
+.wdg.lifted { z-index: 5; background: var(--surface) !important; outline: 1.5px solid var(--accent) !important; box-shadow: 0 22px 60px rgba(0,0,0,.5); }
+.wdg.flash { animation: wflash 1.2s ease; }
+@keyframes wflash { 0%, 40% { outline-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+.grip { cursor: grab !important; touch-action: none; } .wdg.lifted .grip { cursor: grabbing !important; }
+.addw { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 16px; border-radius: 14px; border: 1.5px dashed var(--border); color: var(--muted); font-weight: 600; }
+.addw:hover { color: var(--text); border-color: var(--muted); }
+.addw .icon { width: 18px; height: 18px; }
+.wpick { width: 340px; padding: 10px; }
+.wpick button { all: unset; box-sizing: border-box; cursor: pointer; display: block; width: 100%; padding: 9px 10px; border-radius: 9px; }
+.wpick button:hover { background: var(--surface-2); }
+.wpick b { display: block; font-weight: 600; } .wpick span { color: var(--muted); font-size: 12px; }
+.wpick .none { color: var(--muted); padding: 8px 10px; }
+/* the widgets' insides */
+.tile .quad { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.tile .quad img { border-radius: 0; box-shadow: none; }
+.tile.round img { border-radius: 50%; }
+.tile.round .t, .tile.round .s { text-align: center; }
+.songs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 18px; }
+.song { position: relative; display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; min-width: 0; }
+.song:hover { background: var(--surface-2); }
+.song img { width: 44px; height: 44px; border-radius: 4px; flex: none; }
+.song .t { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song .s { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.song .txt { min-width: 0; flex: 1; }
+.song .play { all: unset; cursor: pointer; position: absolute; left: 6px; top: 6px; width: 44px; height: 44px; border-radius: 4px; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; opacity: 0; transition: opacity .15s; }
+.song .play .icon { width: 18px; height: 18px; }
+.song:hover .play { opacity: 1; }
+.gigs { display: grid; grid-auto-flow: column; grid-auto-columns: 230px; gap: 14px; overflow-x: auto; padding-bottom: 6px; }
+.gig { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); }
+.gig .when { flex: none; width: 46px; text-align: center; border-radius: 8px; overflow: hidden; background: var(--surface-2); }
+.gig .when i { display: block; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .08em; background: var(--accent); color: var(--on-accent); padding: 2px 0; }
+.gig .when b { display: block; font-family: var(--display); font-size: 20px; padding: 2px 0 4px; }
+.gig .t { font-weight: 600; } .gig .s { color: var(--muted); font-size: 12px; }
 
 /* ---------- the now-playing bar; and the mini player (the same element; the script moves it) ---------- */
 .np { position: absolute; z-index: 20; left: 0; bottom: 0; width: 100%; height: var(--bar); }
@@ -470,6 +517,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   <div class="pop queue" id="queue" hidden></div>
   <div class="pop pathpop" id="path" hidden></div>
   <div class="pop moarpop" id="moarpop" hidden></div>
+  <div class="pop wpick" id="wpick" hidden></div>
   <div class="full" id="full" hidden></div>
   <div class="tune" id="tune" hidden></div>
 </div>
@@ -600,7 +648,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   const wordsOf = (l, next) => { const ws = l.text.split(' '), span = ((next?.t ?? l.t + 4) - l.t) * .8; return ws.map((w, k) => `<span data-t="${(l.t + (k * span) / ws.length).toFixed(2)}">${w}</span>`).join(' ') }
 
   // ---------- state ----------
-  const S = { mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
+  const S = { page: 'home', mode: 'app', np: 'bar', from: 'album', sidebar: 'on', theme: 'dark', full: false, side: 'front', panel: '', cover: 'left', tl: 'flip', qpin: false, tune: 'show', info: 'off', itab: 'about' }
   const BOOL = new Set(['full', 'qpin'])
   const HASH = new URLSearchParams(location.hash.slice(1))
   for (const k of Object.keys(S)) if (HASH.has(k)) S[k] = BOOL.has(k) ? HASH.get(k) === '1' : HASH.get(k)
@@ -619,6 +667,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
 
   // The queue: an album (and what MOAR! adds), a playlist, a radio's choices (marked by who put them
   // there), or a radio that can't be skipped (Deep cuts, no skips).
+  let srcLabel = null // what's playing, when it's named (a mix, a station…)
   let queue = [], at = 0, t = 41, playing = true, shuffle = false, rep = 'off', srcAlbum = ALBUMS[0]
   const albumQueue = (al) => tracksOf(al).map((x) => ({ ...x, by: '' }))
   function mixQueue(seed, n, by) {
@@ -628,12 +677,12 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     return out
   }
   function setFrom(v) {
-    S.from = v; srcAlbum = ALBUMS[0]; rep = 'off'; shuffle = false
+    S.from = v; srcAlbum = ALBUMS[0]; srcLabel = null; rep = 'off'; shuffle = false
     queue = v === 'album' ? albumQueue(srcAlbum) : v === 'playlist' ? mixQueue(11, 34, '') : v === 'radio' ? mixQueue(23, 22, 'DJ') : mixQueue(37, 22, '')
     at = 2; t = 41
   }
   setFrom(S.from)
-  const sourceName = () => ({ album: srcAlbum.title, playlist: 'Rainy Sunday', radio: 'Library radio · DJ Stretch', noskip: 'Deep cuts, no skips' })[S.from]
+  const sourceName = () => srcLabel ?? ({ album: srcAlbum.title, playlist: 'Rainy Sunday', radio: 'Library radio · DJ Stretch', noskip: 'Deep cuts, no skips' })[S.from]
   const canSkip = () => S.from !== 'noskip' // a station that can't be skipped: no previous, next, shuffle, repeat or seeking
   const canShuffle = () => S.from === 'album' || S.from === 'playlist' // a radio picks its own order
   const repWhat = () => (S.from === 'album' ? 'the album' : S.from === 'playlist' ? 'the playlist' : null)
@@ -691,8 +740,9 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   // ---------- the app: header, sidebar, page ----------
   function renderShell() {
     const play = S.mode === 'play', other = 'Explore'
-    $('nav').innerHTML = (play ? ['Home', 'Artists', 'Albums', 'Songs', 'Radios', 'Playlists'] : ['Home', 'Library', 'History', 'Gigs', 'Settings'])
-      .map((n, i) => `<a href="#" class="${i === (play ? 0 : 1) ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
+    $('nav').innerHTML = play
+      ? PAGES.map(([k, n]) => `<a href="#" data-page="${k}" class="${S.page === k ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
+      : ['Home', 'Library', 'History', 'Gigs', 'Settings'].map((n, i) => `<a href="#" class="${i === 1 ? 'on' : ''}" onclick="return false">${n}</a>`).join('')
     $('switch').className = 'switch ' + (play ? 'to-app' : 'to-play')
     $('switch').innerHTML = play ? `← ${other}` : `${ICON.play.replace('class="icon"', 'class="icon" style="width:14px;height:14px"')} Play`
     $('switch').dataset.tip = play ? `Back to ${other}` : 'Play: the player'
@@ -708,17 +758,15 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
       <a href="#" onclick="return false"><img src="${ALBUMS[12].src}" alt="">Rainy Sunday</a>
       <a href="#" onclick="return false"><img src="${ALBUMS[2].src}" alt="">Gigs in December</a>
       <div class="note">The sidebar is a setting (per user). Part 2 of the mockup works it out properly.</div>`
-    const tile = (a) => `<div class="tile"><img src="${a.src}" alt=""><button class="play" type="button" data-play="${a.id}" data-tip="Play ${a.title}">${ICON.play}</button><div class="t">${a.title}</div><div class="s">${a.artist} · ${a.year}</div></div>`
-    $('main').innerHTML = play
-      ? `<h2>Good evening</h2><p class="hint">The music home: its widgets (and editing them on the page) are part 2 of the mockup. Hover a cover and press play.</p>
-         <h3>Recently played</h3><div class="row">${ALBUMS.slice(0, 8).map(tile).join('')}</div>
-         <h3>Rediscover</h3><div class="row">${ALBUMS.slice(6).map(tile).join('')}</div>`
-      : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(tile).join('')}</div>`
+    $('main').innerHTML = play ? renderPage()
+      : `<h2>Albums</h2><p class="hint">The app as it is today, with the now-playing bar at the bottom while music plays. Hover a cover and press play.</p><div class="grid">${ALBUMS.map(albumTile).join('')}</div>`
     $('qside').classList.toggle('on', qSide())
   }
-  $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-play]'); if (!b) return; playAlbum(ALBUMS[Number(b.dataset.play)]) })
+  $('main').addEventListener('click', (e) => { const b = e.target.closest('[data-playit]'); if (b) playItem(b.dataset.playit) })
+  $('nav').addEventListener('click', (e) => { const a = e.target.closest('[data-page]'); if (a) go(a.dataset.page) })
+  function go(page) { if (S.page === page) return; S.page = page; homeEditing = false; apply(); $('main').scrollTop = 0 }
   $('switch').onclick = () => set('mode', S.mode === 'play' ? 'app' : 'play')
-  function playAlbum(al) { S.from = 'album'; srcAlbum = al; rep = 'off'; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
+  function playAlbum(al) { S.from = 'album'; srcAlbum = al; srcLabel = null; rep = 'off'; queue = albumQueue(al); at = 0; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
 
   // ---------- the bar and the mini player: one element, moved with a bit of give ----------
   // The move goes a little way, meets a "wall" and pushes against it for a moment, then breaks
@@ -919,7 +967,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   }
   document.addEventListener('click', (e) => {
     const path = e.composedPath()
-    for (const id of ['queue', 'path', 'moarpop']) {
+    for (const id of ['queue', 'path', 'moarpop', 'wpick']) {
       const p = $(id)
       if (p.hidden || path.includes(p) || path.some((n) => n.dataset?.pop === id)) continue
       p.hidden = true
@@ -1441,6 +1489,162 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     g.stroke()
   }
   function applyTune() { $('tune').hidden = S.tune !== 'show'; if (!$('tune').hidden && !$('tune').firstChild) renderTune() }
+
+  // ======================================================================================
+  // Part 2: the music home (widgets, edited on the page), the sidebar, the quick-actions menu
+  // (1-tap or 2-tap), radio stations, Settings, sharing, the mix tape and the burned CD.
+  // ======================================================================================
+  const PAGES = [['home', 'Home'], ['artists', 'Artists'], ['albums', 'Albums'], ['songs', 'Songs'], ['radios', 'Radios'], ['playlists', 'Playlists']]
+  ICON.pencil = sv('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>')
+  ICON.check = sv('<path d="m5 12.5 4.5 4.5L19 7.5"/>', 2.4)
+  ICON.reset = sv('<path d="M4 4v6h6"/><path d="M4.6 15a8 8 0 1 0 1.9-8.3L4 10"/>')
+  ICON.grip = '<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>'
+  ICON.eyeOff = sv('<path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2.5 12S6 19 12 19a9.6 9.6 0 0 0 4.4-1.1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>')
+  ICON.plus = sv('<path d="M12 5v14M5 12h14"/>', 2.2)
+
+  // ---------- more to play than albums ----------
+  const MIXES = [
+    { id: 'm0', name: 'Coastal mix', about: 'Slowcore, chamber pop and more', albums: [0, 7, 11, 12], seed: 11 },
+    { id: 'm1', name: 'Late night mix', about: 'Quiet songs, long ones', albums: [4, 3, 9, 13], seed: 17 },
+    { id: 'm2', name: 'Discovery mix', about: "Songs you haven't played yet", albums: [5, 8, 2, 10], seed: 29 },
+    { id: 'm3', name: 'Mira Holm and more', about: 'Mira Holm, Copper Ferries, Grey Gulls…', albums: [1, 10, 6, 13], seed: 31 },
+  ]
+  const PLAYLISTS = [
+    { id: 'p0', name: 'Rainy Sunday', count: 34, seed: 11, album: 12 },
+    { id: 'p1', name: 'Gigs in December', count: 18, seed: 13, album: 2 },
+    { id: 'p2', name: 'Road trip', count: 52, seed: 19, album: 8 },
+    { id: 'p3', name: 'For Ana', count: 16, seed: 23, album: 4 },
+  ]
+  const artArt = new Map() // a picture made like a playlist image (the presets): a station's, say
+  const artFor = (seed, name, kicker) => { const k = seed + '|' + name; if (!artArt.has(k)) artArt.set(k, cover(seed, name, kicker).src); return artArt.get(k) }
+  const STATIONS = [
+    { id: 's0', name: 'Library radio', seed: 41, source: { kind: 'library' }, dj: 'Stretch', out: { artists: [], genres: [], styles: [], moods: [] }, dials: { pop: .5, rating: 0, energy: .5 }, ease: true, rules: { queue: 'shown', skip: true, back: true }, ready: true },
+    { id: 's1', name: 'Deep cuts, no skips', seed: 52, source: { kind: 'library' }, dj: '', out: { artists: [], genres: ['Christmas'], styles: [], moods: [] }, dials: { pop: .1, rating: 0, energy: .5 }, ease: true, rules: { queue: 'next', skip: false, back: false }, ready: true },
+    { id: 's2', name: 'Sunday morning', seed: 63, source: { kind: 'playlist', ref: 'p0' }, dj: 'Gemini', out: { artists: [], genres: [], styles: [], moods: ['Aggressive', 'Rowdy'] }, dials: { pop: .5, rating: .7, energy: .15 }, ease: true, rules: { queue: 'shown', skip: true, back: true }, ready: true },
+  ]
+  const trackByKey = (key) => { const [a, k] = key.split('-').map(Number); return tracksOf(ALBUMS[a])[k] }
+  const ON_REPEAT = [[0, 2], [1, 0], [5, 3], [7, 1], [9, 4], [2, 6], [10, 2], [13, 0], [3, 5]].map(([a, k]) => tracksOf(ALBUMS[a])[k])
+  const GIGS = [
+    { artist: 2, month: 'DEC', day: 12, when: 'Sat 20:00', where: 'Pustervik, Gothenburg' },
+    { artist: 5, month: 'DEC', day: 19, when: 'Sat 19:30', where: 'Nalen, Stockholm' },
+    { artist: 1, month: 'JAN', day: 23, when: 'Fri 20:00', where: 'Debaser, Malmö' },
+    { artist: 6, month: 'FEB', day: 6, when: 'Fri 21:00', where: 'Blå, Oslo' },
+  ]
+  const artistPic = (i) => ALBUMS[(i * 5 + 1) % ALBUMS.length].src
+
+  // Starting something from a page: an album, a song (on its album), a mix or playlist, an artist's
+  // most played, a station (one that can't be skipped plays as such).
+  function startQueue(from, q, label, i = 0) { S.from = from; srcLabel = label; rep = 'off'; shuffle = false; queue = q; at = i; t = 0; playing = true; if (S.np === 'off') S.np = 'bar'; apply() }
+  function playItem(ref) {
+    const [kind, id] = ref.split(':')
+    if (kind === 'album') return playAlbum(ALBUMS[+id])
+    if (kind === 'track') { const x = trackByKey(id); srcAlbum = x.album; return startQueue('album', albumQueue(x.album), null, x.n - 1) }
+    if (kind === 'mix') { const m = MIXES.find((x) => x.id === id); return startQueue('playlist', mixQueue(m.seed, 30, ''), m.name) }
+    if (kind === 'playlist') { const pl = PLAYLISTS.find((x) => x.id === id); return startQueue('playlist', mixQueue(pl.seed, Math.min(pl.count, 40), ''), pl.name) }
+    if (kind === 'artist') { const a = ARTISTS[+id]; return startQueue('playlist', ALBUMS.filter((al) => al.artist === a).flatMap(tracksOf).sort((x, y) => y.pop - x.pop).slice(0, 20).map((x) => ({ ...x, by: '' })), `${a}: most played`) }
+    if (kind === 'station') { const st = STATIONS.find((x) => x.id === id); return startQueue(st.rules.skip ? 'radio' : 'noskip', mixQueue(st.seed, 22, st.dj ? 'DJ' : ''), st.name + (st.dj ? ` · DJ ${st.dj}` : '')) }
+  }
+
+  // ---------- tiles ----------
+  const playBtn = (ref, what) => `<button class="play" type="button" data-playit="${ref}" data-tip="Play ${what}">${ICON.play}</button>`
+  const albumTile = (a) => `<div class="tile" data-item="album:${a.id}"><img src="${a.src}" alt="">${playBtn('album:' + a.id, a.title)}<div class="t">${a.title}</div><div class="s">${a.artist} · ${a.year}</div></div>`
+  const mixTile = (m) => `<div class="tile" data-item="mix:${m.id}"><div class="quad">${m.albums.map((i) => `<img src="${ALBUMS[i].src}" alt="">`).join('')}</div>${playBtn('mix:' + m.id, m.name)}<div class="t">${m.name}</div><div class="s">${m.about}</div></div>`
+  const stationTile = (st) => `<div class="tile" data-item="station:${st.id}"><img src="${artFor(st.seed, st.name, 'Radio')}" alt="">${playBtn('station:' + st.id, st.name)}<div class="t">${st.name}</div><div class="s">${stationLine(st)}</div></div>`
+  const stationLine = (st) => [st.dj ? `DJ ${st.dj}` : 'No DJ', !st.rules.skip ? 'no skips' : '', st.dials.energy < .3 ? 'calm' : st.dials.energy > .7 ? 'lively' : ''].filter(Boolean).join(' · ')
+  const artistTile = (i) => `<div class="tile round" data-item="artist:${i}"><img src="${artistPic(i)}" alt="">${playBtn('artist:' + i, ARTISTS[i])}<div class="t">${ARTISTS[i]}</div><div class="s">${INFO[i].genre}</div></div>`
+  const songRow = (x) => `<div class="song" data-item="track:${x.key}"><img src="${x.album.src}" alt=""><button class="play" type="button" data-playit="track:${x.key}" data-tip="Play ${x.title}">${ICON.play}</button><div class="txt"><div class="t">${x.title}</div><div class="s">${x.album.artist} · ${x.album.title}</div></div></div>`
+
+  // ---------- the music home: widgets (as in Plexamp), edited on the page; each person has their own ----------
+  const WIDGETS = {
+    recent: { name: 'Recently played', about: 'Albums, mixes and radios you played lately', html: () => `<div class="row">${[0, 9, 4, 1, 7, 3, 12, 5].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
+    mixes: { name: 'Mixes for you', about: 'Made from what you play; new ones every day', html: () => `<div class="row">${MIXES.map(mixTile).join('')}</div>` },
+    repeat: { name: 'On repeat', about: 'The songs you keep coming back to', html: () => `<div class="songs">${ON_REPEAT.map(songRow).join('')}</div>` },
+    radios: { name: 'Your radios', about: 'Your stations, and the library radio', html: () => `<div class="row">${STATIONS.map(stationTile).join('')}</div>` },
+    rediscover: { name: 'Rediscover', about: "Albums you loved and haven't played for a while", html: () => `<div class="row">${[11, 8, 2, 13, 6, 10].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
+    artists: { name: "Artists you're into", about: "Who you've played most this month", html: () => `<div class="row">${[1, 0, 5, 3, 7, 2].map(artistTile).join('')}</div>` },
+    added: { name: 'Recently added', about: 'New in your library', html: () => `<div class="row">${[13, 9, 5, 1, 12].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
+    yearago: { name: 'A year ago', about: 'What you played this week last year', html: () => `<div class="row">${[3, 6, 10, 0].map((i) => albumTile(ALBUMS[i])).join('')}</div>` },
+    gigs: { name: 'Gigs coming up', about: 'Gigs by artists you listen to (from Explore)', html: () => `<div class="gigs">${GIGS.map((g) => `<div class="gig"><div class="when"><i>${g.month}</i><b>${g.day}</b></div><div><div class="t">${ARTISTS[g.artist]}</div><div class="s">${g.when} · ${g.where}</div></div></div>`).join('')}</div>` },
+  }
+  const HOME_DEFAULT = ['recent', 'mixes', 'repeat', 'radios', 'rediscover', 'artists']
+  let HOME = (JSON.parse(localStorage.getItem('play-mock-home') || 'null') || HOME_DEFAULT).filter((w) => WIDGETS[w])
+  let homeEditing = false
+  const saveHome = () => localStorage.setItem('play-mock-home', JSON.stringify(HOME))
+  function renderPage() {
+    if (S.page === 'home') return homeHtml()
+    const name = PAGES.find(([k]) => k === S.page)?.[1] ?? S.page
+    return `<h2>${name}</h2><p class="hint">Not part of this mockup${S.page === 'albums' ? ': in Play, Albums is the Stage and the crate (the album browser mockup)' : ''}.</p>`
+  }
+  function homeHtml() {
+    const h = new Date().getHours(), hello = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'
+    const tools = homeEditing
+      ? `<button class="ib" type="button" data-home="reset" data-tip="Back to the standard widgets">${ICON.reset}</button><button class="done" type="button" data-home="done">${ICON.check} Done</button>`
+      : `<button class="ib" type="button" data-home="edit" data-tip="Change the widgets on this page">${ICON.pencil}</button>`
+    return `<div class="home ${homeEditing ? 'editing' : ''}" id="home"><div class="homehead"><h2>${hello}</h2>${tools}</div>
+      ${homeEditing ? `<p class="hint">Drag a widget by its handle to move it, hide the ones you don't want, and add more at the bottom. It's your home: everyone has their own.</p>` : ''}
+      <div id="wlist">${HOME.map((id) => `<section class="wdg" data-w="${id}"><header><h3>${WIDGETS[id].name}</h3><span class="tools"><button class="ib sm grip" type="button" data-tip="Drag to move">${ICON.grip}</button><button class="ib sm" type="button" data-whide="${id}" data-tip="Hide this widget">${ICON.eyeOff}</button></span></header><div class="wbody">${WIDGETS[id].html()}</div></section>`).join('')}</div>
+      ${homeEditing ? `<button class="addw" type="button" id="addw" data-pop="wpick">${ICON.plus} Add a widget</button>` : ''}</div>`
+  }
+  function renderHome() { if (S.mode === 'play' && S.page === 'home') { const top = $('main').scrollTop; $('main').innerHTML = homeHtml(); $('main').scrollTop = top } }
+  $('main').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-home]')
+    if (b) {
+      const v = b.dataset.home
+      if (v === 'reset') { HOME = [...HOME_DEFAULT]; saveHome() }
+      homeEditing = v === 'edit' || v === 'reset'; $('wpick').hidden = true; return renderHome()
+    }
+    const hide = e.target.closest('[data-whide]')
+    if (hide) {
+      const w = hide.closest('.wdg'), h = w.offsetHeight
+      HOME = HOME.filter((x) => x !== hide.dataset.whide); saveHome(); hideTip()
+      w.style.overflow = 'hidden'
+      w.animate([{ height: h + 'px', opacity: 1 }, { height: '0px', marginBottom: '0px', paddingTop: '0px', paddingBottom: '0px', opacity: 0 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = renderHome
+      return
+    }
+    if (e.target.closest('#addw')) {
+      const p = $('wpick'); if (!p.hidden) { p.hidden = true; return }
+      const left = Object.keys(WIDGETS).filter((k) => !HOME.includes(k))
+      p.innerHTML = `<h4>Add a widget</h4>` + (left.length ? left.map((k) => `<button type="button" data-wadd="${k}"><b>${WIDGETS[k].name}</b><span>${WIDGETS[k].about}</span></button>`).join('') : `<div class="none">They're all on the page.</div>`)
+      for (const id of ['queue', 'path', 'moarpop']) $(id).hidden = true
+      p.hidden = false
+      const a = $('app').getBoundingClientRect(), r = $('addw').getBoundingClientRect()
+      p.style.left = r.left - a.left + r.width / 2 - p.offsetWidth / 2 + 'px'; p.style.bottom = a.bottom - r.top + 8 + 'px'; p.style.top = 'auto'
+    }
+  })
+  $('wpick').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-wadd]'); if (!b) return
+    HOME.push(b.dataset.wadd); saveHome(); $('wpick').hidden = true; renderHome()
+    const w = $('main').querySelector(`.wdg[data-w="${b.dataset.wadd}"]`); w.scrollIntoView({ block: 'center', behavior: 'smooth' }); w.classList.add('flash')
+  })
+  // Moving a widget: it follows the pointer; the others make room as it passes their middle.
+  $('main').addEventListener('pointerdown', (e) => {
+    const grip = e.target.closest('.grip'); if (!grip || e.button !== 0) return
+    e.preventDefault(); hideTip() // (followed on the window: moving the widget in the page would drop a pointer capture)
+    const w = grip.closest('.wdg'), list = $('wlist'), main = $('main'), y0 = e.clientY, top0 = w.offsetTop, sc0 = main.scrollTop
+    let y = y0
+    w.classList.add('lifted')
+    const place = () => (w.style.transform = `translateY(${top0 + (y - y0) + (main.scrollTop - sc0) - w.offsetTop}px)`)
+    const move = (ev) => {
+      y = ev.clientY
+      const mr = main.getBoundingClientRect() // near the top or bottom: the page scrolls along
+      if (y < mr.top + 60) main.scrollTop -= 14; else if (y > mr.bottom - 110) main.scrollTop += 14
+      const mid = top0 + (y - y0) + (main.scrollTop - sc0) + w.offsetHeight / 2, sibs = [...list.children].filter((x) => x !== w)
+      let i = sibs.findIndex((x) => mid < x.offsetTop + x.offsetHeight / 2); if (i < 0) i = sibs.length
+      if ([...list.children].indexOf(w) !== i) {
+        const before = new Map(sibs.map((x) => [x, x.offsetTop]))
+        list.insertBefore(w, sibs[i] ?? null)
+        for (const x of sibs) { const d = before.get(x) - x.offsetTop; if (d) x.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }) }
+      }
+      place()
+    }
+    const up = () => {
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up)
+      const from = w.style.transform; w.style.transform = ''
+      w.animate([{ transform: from || 'none' }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' }).onfinish = () => w.classList.remove('lifted')
+      HOME = [...list.children].map((x) => x.dataset.w); saveHome()
+    }
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up)
+  })
 
   // ---------- the clock ----------
   setInterval(() => {
