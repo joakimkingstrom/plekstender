@@ -298,6 +298,9 @@ main h3 { font-family: var(--display); font-size: 16px; margin: 22px 0 10px; }
 .links2 td { padding: 9px 16px; border-top: 1px solid var(--border); }
 .links2 td:last-child { text-align: right; }
 .links2 .s { color: var(--muted); font-size: 12px; }
+.links2.addrs td:first-child { width: 46%; } .links2.addrs code { font: 12.5px ui-monospace, monospace; color: var(--text); }
+.links2.addrs tr.no td { opacity: .55; }
+.links2.addrs td:last-child .icon { width: 13px; height: 13px; color: var(--accent); vertical-align: -2px; margin-right: 4px; }
 .lnk2 { all: unset; cursor: pointer; color: var(--accent); font-weight: 600; font-size: 12.5px; }
 .avatar { cursor: pointer; }
 
@@ -1028,7 +1031,7 @@ input, textarea { caret-color: var(--accent); }
     ['from', 'Playing', () => [['album', 'An album'], ['playlist', 'A playlist'], ['radio', 'A radio'], ['noskip', 'A radio, no skips']]],
     ['view', 'Showing', () => [['app', 'The app'], ['album', 'A shared album'], ['song', 'A shared song'], ['tape', 'A mix tape'], ['cd', 'A CD']]],
     ['tap', 'Tapping', () => [['one', '1-tap'], ['two', '2-tap']]],
-    ['addr', 'App address', () => [['https', 'https'], ['http', 'http']]],
+    ['addr', 'App addresses', () => [['https', 'https'], ['http', 'http + Tailscale'], ['httponly', 'http only']]],
     ['info', 'About & lyrics', () => [['off', 'Off'], ['open', 'Open'], ['pin', 'Pinned']]],
     ['sidebar', 'Sidebar (Play)', () => [['on', 'On'], ['off', 'Off']]],
     ['theme', 'Theme', () => [['dark', 'Dark'], ['light', 'Light']]],
@@ -1954,7 +1957,17 @@ input, textarea { caret-color: var(--accent); }
     tape: sv('<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="11" r="2"/><circle cx="16" cy="11" r="2"/><path d="M6.5 19l1.5-3.5h8l1.5 3.5"/>'),
     save: sv('<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7M8 21v-6h8v6"/>'),
   })
-  const shareOn = () => S.links === 'on'
+  // The app's addresses: APP_URL, the Tailscale one (once it's set up) and EXTRA_ORIGINS. A public link
+  // works at every https one (the same link: /s/ and its code); whoever makes one picks which to send.
+  const appAddrs = () => [
+    S.addr === 'https' ? { url: 'https://music.example.org', from: 'APP_URL', reach: 'Anyone: a public hostname' } : { url: 'http://192.168.1.20:8080', from: 'APP_URL', reach: 'Your home network' },
+    ...(S.addr === 'httponly' ? [] : [{ url: 'https://plekstender.tail1234.ts.net', from: 'Tailscale', reach: 'Your tailnet (anyone, with Funnel on)' }]),
+    ...(S.addr === 'https' ? [{ url: 'https://music.home.arpa', from: 'EXTRA_ORIGINS', reach: 'Your home network' }] : []),
+  ]
+  const linkAddrs = () => appAddrs().filter((a) => a.url.startsWith('https://'))
+  const linkAddr = () => linkAddrs().find((a) => a.url === SET.linkAddr) ?? linkAddrs()[0]
+  const hostOf = (u) => u.replace(/^https?:\/\//, '')
+  const shareOn = () => getSet('links')
   const versionsOf = (x) => ALBUMS.flatMap(tracksOf).filter((y) => y.title === x.title && y.key !== x.key).slice(0, 5)
   const tracksFor = (ref) => {
     const [k, id] = ref.split(':')
@@ -2162,12 +2175,12 @@ input, textarea { caret-color: var(--accent); }
   function addOut(k, v) { if (!draft.out[k].includes(v)) draft.out[k].push(v); rerenderEditor('out-' + k) }
 
   // ---------- Settings: one page, three tabs (App: today's; Player; Common: what both use) ----------
-  const SET = { quality: 'orig', fades: true, fadeLen: 15, skipFade: true, ends: 'more', wander: 3, mini: 'm', themeMode: 'dark', fromCover: false, lang: 'en', expiry: 'never', bw: '2gb', rate: '60' }
+  const SET = { quality: 'orig', fades: true, fadeLen: 15, skipFade: true, ends: 'more', wander: 3, mini: 'm', themeMode: 'dark', fromCover: false, lang: 'en', expiry: 'never', bw: '2gb', rate: '60', linkAddr: 'https://music.example.org' }
   $('avatar').onclick = () => openSettings()
   function openSettings(tab) { S.stab = tab || (S.mode === 'play' ? 'player' : 'app'); S.page = 'settings'; closeMenu(); apply(); $('main').scrollTop = 0 }
   function settingsHtml() {
     const tab = S.stab, row = (name, fine, ctl, off) => `<div class="srow ${off ? 'off' : ''}"><div><b>${name}</b>${fine ? `<span class="fine">${fine}</span>` : ''}</div><div class="ctl">${ctl}</div></div>`
-    const SET_NAMES = { quality: 'Quality', lang: 'Language', expiry: 'Links last', bw: 'Bandwidth', rate: 'Plays' }
+    const SET_NAMES = { linkAddr: 'New links use', quality: 'Quality', lang: 'Language', expiry: 'Links last', bw: 'Bandwidth', rate: 'Plays' }
     const sel = (k, opts) => `<select data-setk="${k}" aria-label="${SET_NAMES[k] ?? k}">${opts.map(([v, l]) => `<option value="${v}" ${String(getSet(k)) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
     const seg = (k, opts) => `<div class="segc" data-setseg="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${String(getSet(k)) === v}">${l}</button>`).join('')}</div>`
     const tog = (k, label) => `<label class="tg"><input type="checkbox" data-setk="${k}" aria-label="${label}" ${getSet(k) ? 'checked' : ''}></label>`
@@ -2189,26 +2202,30 @@ input, textarea { caret-color: var(--accent); }
         row('The track list', 'A click on the big cover shows it.', seg('tl', [['flip', 'Turns the cover over'], ['fade', 'Fades in']])) +
         row('The mini player', 'Its size, when you make the bar small.', seg('mini', [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']])))
     if (tab === 'common') {
-      const http = S.addr === 'http', addr = http ? 'http://192.168.1.20:8080' : 'https://music.tail1234.ts.net'
+      const addrs = appAddrs(), none = !linkAddrs().length
       body =
         sec('Appearance', row('Theme', '', seg('themeMode', [['system', 'As the system'], ['light', 'Light'], ['dark', 'Dark']])) +
           row('Colours from what’s playing', 'The whole app takes its colours from the cover that’s playing, changing slowly from song to song.', tog('fromCover', 'Colours from what’s playing'))) +
         sec('Language', row('Language', '', sel('lang', [['en', 'English'], ['sv', 'Svenska'], ['nb', 'Norsk'], ['de', 'Deutsch']]))) +
         sec('Plex', row('Home server', 'Connected · 8,412 albums · 96,240 songs', '<button class="btn" type="button" data-toast="The server settings, as today">Change</button>')) +
-        sec('Sharing', row('Public links', 'Links to an album, a song, a mix tape or a CD that anyone can open and listen to (not download), without logging in.', tog('links', 'Public links'), http) +
-          (http ? `<p class="note2 warn">The app's address is ${addr}: public links need https. Give the app an https address (its URL, or the Tailscale one) and they can be turned on.</p>`
-            : (S.links === 'on' ? row('Links last', 'What a new link offers first; whoever makes one can change it.', sel('expiry', [['never', 'Until they’re revoked'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']])) +
-              row('Bandwidth', 'For each link.', sel('bw', [['none', 'No limit'], ['2gb', '2 GB a day'], ['500mb', '500 MB a day']])) +
+        sec('Sharing', row('Public links', 'Links to an album, a song, a mix tape or a CD that anyone can open and listen to (not download), without logging in.', tog('links', 'Public links'), none) +
+          (none ? `<p class="note2 warn">None of the app's addresses is https (APP_URL is ${addrs[0].url}): public links need https. Give it one (APP_URL, the Tailscale one, or one in EXTRA_ORIGINS) and they can be turned on.</p>`
+            : (S.links === 'on' ? `<div class="srow"><div><b>Where links work</b><span class="fine">At every https address the app has (APP_URL, Tailscale, EXTRA_ORIGINS): the same link, at whichever address you send.</span></div></div>` +
+              `<table class="links2 addrs"><tbody>${addrs.map((a) => `<tr class="${a.url.startsWith('https://') ? '' : 'no'}"><td><code>${a.url}</code><div class="s">${a.from}</div></td><td class="s">${a.reach}</td><td class="s">${a.url.startsWith('https://') ? `${sv('<path d="M5 12.5l4.5 4.5L19 7.5"/>', 2.6)}Links work here` : 'Not for links: http'}</td></tr>`).join('')}</tbody></table>` +
+              row('New links use', 'The address offered first; whoever makes a link can pick another.', sel('linkAddr', linkAddrs().map((a) => [a.url, `${hostOf(a.url)} · ${a.from}`]))) +
+              row('Links last', 'What a new link offers first; whoever makes one can change it.', sel('expiry', [['never', 'Until they’re revoked'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']])) +
+              row('Bandwidth', 'For each link. An hour of music is about 600 MB as CD-quality FLAC, 140 MB at 320 kbps.', sel('bw', [['none', 'No limit'], ...['100 MB', '250 MB', '500 MB', '1 GB', '2 GB', '5 GB', '10 GB', '25 GB', '50 GB', '100 GB'].map((x) => [x.replace(' ', '').toLowerCase(), `${x} a day`])])) +
               row('Plays', 'For each link, so one can’t be hammered.', sel('rate', [['none', 'No limit'], ['60', '60 an hour'], ['20', '20 an hour']])) +
               `<table class="links2"><tbody>${[['Harbour Lights', 'An album · Sam · 14 plays', 'Until revoked'], ['For Ana', 'A mix tape · Sam · 3 plays', 'Until Dec 24'], ['Shore Lights', 'A song · Kim · 41 plays', 'Until Dec 8']].map(([n, w, x]) => `<tr><td><b>${n}</b><div class="s">${w}</div></td><td class="s">${x}</td><td><button class="lnk2" type="button" data-toast="Revoked: the link stops working">Revoke</button></td></tr>`).join('')}</tbody></table>` : '') +
-              `<p class="note2">The links are made from ${addr}. People outside your network can only open them if that address reaches the app from outside (a public hostname, or Tailscale Funnel). What a link plays is copyrighted music: share with care.</p>`), true)
+              `<p class="note2">People outside your network can only open a link at an address that reaches the app from outside (a public hostname, or Tailscale with Funnel on). What a link plays is copyrighted music: share with care.</p>`), true)
     }
     return `<div class="settings"><div class="pagehead"><h2>Settings</h2></div>${tabs}${body}</div>`
   }
   function getSet(k) {
     if (k === 'tap' || k === 'cover' || k === 'tl') return S[k]
     if (k === 'sidebar') return S.sidebar === 'on'
-    if (k === 'links') return S.links === 'on' && S.addr === 'https'
+    if (k === 'links') return S.links === 'on' && linkAddrs().length > 0
+    if (k === 'linkAddr') return linkAddr()?.url
     if (k === 'moar') return MOAR.mode
     if (k === 'themeMode') return SET.themeMode === 'system' ? 'system' : S.theme
     return SET[k]
@@ -2243,19 +2260,22 @@ input, textarea { caret-color: var(--accent); }
   // ---------- sharing: a link to an album or a song ----------
   // Made from the quick-actions menu (only when an admin has public links on, over https). Anyone with
   // the link can listen without logging in, not download; it can be revoked, and it can run out.
-  const shareHost = 'https://music.tail1234.ts.net'
   const token = () => Array.from({ length: 22 }, () => 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 57)]).join('')
   function openShare(ref) {
     const f = refInfo(ref), kind = ref.startsWith('album') ? 'album' : ref.startsWith('tape') ? TAPE.kind : 'song'
     const d = $('dlg'); d.hidden = false; hideTip()
     d.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="Share ${f.name}"><div class="qh"><img src="${f.img}" alt=""><div><b>Share ${f.name}</b><span>${kind === 'album' ? `An album by ${f.sub}` : kind === 'song' ? `A song by ${f.sub}` : f.sub}</span></div></div>
       <p>Anyone with the link can listen to it, without logging in, but not download it. You can revoke it whenever you like.</p>
+      <div class="srow"><div><b>At</b></div><div class="ctl"><select id="shaddr" aria-label="The address">${linkAddrs().map((a) => `<option value="${a.url}" ${a.url === linkAddr().url ? 'selected' : ''}>${hostOf(a.url)} · ${a.reach.split(':')[0].split(' (')[0]}</option>`).join('')}</select></div></div>
       <div class="srow"><div><b>The link lasts</b></div><div class="ctl"><select id="shexp">${[['never', 'Until you revoke it'], ['1', 'A day'], ['7', 'A week'], ['30', 'A month']].map(([v, l]) => `<option value="${v}" ${SET.expiry === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
       <div id="shout"></div>
       <div class="acts" id="shacts"><button class="btn" type="button" data-dlg="close">Cancel</button><button class="btn primary" type="button" data-dlg="make">${ICON.share} Make the link</button></div></div>`
     d.dataset.kind = kind
     d.querySelector('[data-dlg=make]').focus()
   }
+  $('dlg').addEventListener('change', (e) => { // another address: the same link there
+    const box = $('dlg').querySelector('.linkbox input'); if (e.target.id === 'shaddr' && box) box.value = `${e.target.value}/s/${$('dlg').dataset.token}`
+  })
   $('dlg').addEventListener('click', (e) => {
     const d = $('dlg')
     if (e.target === d) { d.hidden = true; return }
@@ -2264,7 +2284,8 @@ input, textarea { caret-color: var(--accent); }
     if (v === 'close') d.hidden = true
     if (v === 'make') {
       const exp = $('shexp').value, until = { never: 'until you revoke it', 1: 'for a day', 7: 'for a week', 30: 'for a month' }[exp]
-      $('shout').innerHTML = `<div class="linkbox"><input readonly value="${shareHost}/s/${token()}" aria-label="The link"><button class="ib sm" type="button" data-dlg="copy" data-tip="Copy">${ICON.versions}</button></div><p style="margin:8px 2px 0">It works ${until}. The page it opens: <button class="lnk2" type="button" data-dlg="open">open it</button></p>`
+      d.dataset.token = token()
+      $('shout').innerHTML = `<div class="linkbox"><input readonly value="${$('shaddr').value}/s/${d.dataset.token}" aria-label="The link"><button class="ib sm" type="button" data-dlg="copy" data-tip="Copy">${ICON.versions}</button></div><p style="margin:8px 2px 0">It works ${until}, at any of the app's https addresses. The page it opens: <button class="lnk2" type="button" data-dlg="open">open it</button></p>`
       $('shacts').innerHTML = `<button class="btn danger" type="button" data-dlg="revoke">Revoke</button><span style="flex:1"></span><button class="btn primary" type="button" data-dlg="close">Done</button>`
       $('shexp').disabled = true
     }
