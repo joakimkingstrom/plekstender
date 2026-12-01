@@ -2141,6 +2141,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     if (k === 'sidebar') return S.sidebar === 'on'
     if (k === 'links') return S.links === 'on' && S.addr === 'https'
     if (k === 'moar') return MOAR.mode
+    if (k === 'themeMode') return SET.themeMode === 'system' ? 'system' : S.theme
     return SET[k]
   }
   function putSet(k, v) {
@@ -2519,7 +2520,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     renderMock(); renderShell(); applyNp(); applyTune(); renderNow()
     if (!S.full) { $('full').hidden = true; $('full').innerHTML = '' }
   }
-  apply()
+  if (S.view !== 'app') openPub(S.view); else apply()
 })()
 </script>
 </body>
