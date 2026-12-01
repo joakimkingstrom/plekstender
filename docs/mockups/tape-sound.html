@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tape sound: a lab</title>
+<!--
+  The mix tape's sound, tried out by ear: a song (dropped here, or the made-up loop) played through what
+  the real player would put between the stream and the speakers when a mix tape plays. Each part has a
+  slider; the presets are the choices in the tape maker; A/B switches between the tape and the clean
+  file. Copy the settings once they sound right. Nothing leaves the browser.
+
+  The chain (Web Audio): saturation (a soft, slightly lopsided curve: warmth, softened peaks) → the head
+  bump (a low shelf near 80 Hz) → the top rolling off (a low-pass) → wow and flutter (a delay whose
+  length wobbles: the pitch drifts) → a little narrower stereo, the channels bleeding into each other →
+  hiss under it, and now and then a dropout (the top and the level dip for a moment).
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Caveat:wght@600&display=swap">
+<style>
+:root {
+  --bg: #17181c; --surface: #1f2025; --surface-2: #292a30; --border: #34353c;
+  --text: #f1efe9; --muted: #a19f99; --accent: #f2ad45; --on-accent: #1c1d21;
+  --display: 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(120% 80% at 50% 0%, #24252b, var(--bg)); color: var(--text); font: 14px/1.45 var(--sans); }
+::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent; }
+:where(button, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+main { max-width: 980px; margin: 0 auto; padding: 36px 24px 60px; }
+h1 { font: 700 30px/1.1 var(--display); margin: 0; }
+h1 small { display: block; font: 600 26px 'Caveat', cursive; color: var(--accent); margin-top: 4px; }
+.lead { color: var(--muted); max-width: 640px; margin: 10px 0 26px; }
+.grid { display: grid; grid-template-columns: 340px 1fr; gap: 20px; align-items: start; }
+@media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+.card h2 { margin: 0 0 12px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+/* the song: drop it, or pick it */
+.drop { position: relative; display: grid; place-items: center; text-align: center; gap: 4px; padding: 22px 14px; border-radius: 12px; border: 1.5px dashed var(--border); color: var(--muted); cursor: pointer; transition: border-color .15s, background .15s; }
+.drop:hover, .drop.over { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); color: var(--text); }
+.drop b { color: var(--text); font-weight: 600; }
+.drop input { display: none; }
+.now { margin: 14px 0 10px; min-height: 40px; }
+.now b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now span { color: var(--muted); font-size: 12px; }
+.trans { display: flex; align-items: center; gap: 12px; }
+.pp { all: unset; cursor: pointer; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--text); color: var(--bg); flex: none; transition: transform .12s var(--ease); }
+.pp:hover { transform: scale(1.06); }
+.pp svg { width: 20px; height: 20px; }
+.pp[disabled] { opacity: .4; cursor: default; transform: none; }
+.seek { flex: 1; display: grid; gap: 4px; }
+.seek .t { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* A and B */
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 16px; padding: 4px; border-radius: 12px; background: var(--bg); }
+.ab button { all: unset; cursor: pointer; text-align: center; padding: 9px 6px; border-radius: 9px; color: var(--muted); font-weight: 600; }
+.ab button[aria-pressed="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--border); }
+.ab button[aria-pressed="true"][data-ab="tape"] { color: var(--accent); }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 2px 0; }
+kbd { font: 11px var(--sans); padding: 1px 5px; border-radius: 4px; border: 1px solid var(--border); background: var(--surface-2); }
+/* the presets, as the tape maker offers them */
+.presets { display: grid; gap: 6px; margin-top: 18px; }
+.presets button { all: unset; cursor: pointer; display: grid; gap: 1px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); }
+.presets button span { color: var(--muted); font-size: 12px; }
+.presets button[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.presets button:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--border)); }
+/* the parts */
+.part { padding: 12px 0; border-top: 1px solid var(--border); }
+.part:first-of-type { border-top: 0; padding-top: 0; }
+.part > b { display: block; font-weight: 600; }
+.part > p { margin: 2px 0 8px; color: var(--muted); font-size: 12px; }
+.row { display: grid; grid-template-columns: 120px 1fr 76px; align-items: center; gap: 12px; margin: 6px 0; }
+.row label { color: var(--muted); font-size: 12.5px; }
+.row output { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; font-size: 13px; }
+.btn:hover { border-color: color-mix(in srgb, var(--text) 35%, var(--border)); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+/* the level, so you can see it's running */
+.meter { height: 28px; margin-top: 16px; display: flex; gap: 2px; align-items: flex-end; }
+.meter i { flex: 1; border-radius: 2px 2px 0 0; background: color-mix(in srgb, var(--accent) 70%, transparent); height: 2px; transition: height .06s; }
+/* sliders, the app's own */
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; background: transparent; height: 18px; margin: 0; cursor: pointer; --fill: 50%; }
+input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, var(--accent) var(--fill), var(--border) var(--fill)); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.4); transition: transform .12s var(--ease); }
+input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.2); }
+input[type=range]::-moz-range-track { height: 4px; border-radius: 99px; background: var(--border); }
+input[type=range]::-moz-range-progress { height: 4px; border-radius: 99px; background: var(--accent); }
+input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--accent); }
+input[type=range]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--border); padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.35); opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tape sound <small>a lab, for tuning it by ear</small></h1>
+  <p class="lead">What a mix tape would sound like in Plekstender: the music runs through a cassette's warmth, its softer top, the wobble and the hiss. Drop a song (a lossless one shows it best), pick a tape, and switch between the tape and the clean file. Headphones help. Nothing leaves your browser.</p>
+  <div class="grid">
+    <section class="card">
+      <h2>The song</h2>
+      <label class="drop" id="drop"><input type="file" id="file" accept="audio/*"><b>Drop a song here</b><span>or click to pick one</span></label>
+      <div class="now" id="now"><b>A made-up loop</b><span>Until you drop a song</span></div>
+      <div class="trans">
+        <button class="pp" id="pp" type="button" aria-label="Play"></button>
+        <div class="seek"><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Where in the song"><div class="t"><span id="tc">0:00</span><span id="td">0:00</span></div></div>
+      </div>
+      <div class="ab" role="group" aria-label="Hear"><button type="button" data-ab="tape" aria-pressed="true">A · The tape</button><button type="button" data-ab="clean" aria-pressed="false">B · Clean</button></div>
+      <p class="hint"><kbd>Space</kbd> plays and pauses · <kbd>A</kbd> and <kbd>B</kbd> switch between them</p>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <div class="presets" id="presets" role="group" aria-label="Tapes"></div>
+    </section>
+    <section class="card">
+      <h2>The parts</h2>
+      <div id="parts"></div>
+      <div class="foot"><button class="btn" type="button" id="reset">Back to the preset</button><button class="btn primary" type="button" id="copy">Copy the settings</button></div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id)
+
+  // ---------- the tapes (as the tape maker offers them) and the parts ----------
+  const PRESETS = {
+    chrome: { name: 'A new chrome tape', about: 'Clean, a little warm; barely a wobble', drive: 1.6, lopside: .04, bump: 1, top: 15500, wow: .05, flutter: .03, hiss: -68, width: 92, bleed: 3, drops: 0 },
+    played: { name: 'Played a lot', about: 'Warmer, a softer top, the pitch drifting a little', drive: 2.6, lopside: .08, bump: 1.6, top: 12500, wow: .12, flutter: .07, hiss: -60, width: 85, bleed: 6, drops: 0 },
+    loved: { name: 'A well-loved one', about: 'Fuzzy, wobbly, hissy; the odd dropout', drive: 4, lopside: .12, bump: 2.2, top: 9500, wow: .28, flutter: .14, hiss: -52, width: 76, bleed: 10, drops: 3 },
+  }
+  const PARTS = [
+    ['Warmth', 'Tape soft-clips: gentle harmonics, the peaks rounded off.', [
+      ['drive', 'Drive', 1, 8, .1, (v) => `${(+v).toFixed(1)}×`],
+      ['lopside', 'Lopsided', 0, .3, .01, (v) => `${Math.round(v * 100)} %`]]],
+    ['The bass bump', 'Tape heads lift the low end a little, near 80 Hz.', [['bump', 'Lift', 0, 4, .1, (v) => `+${(+v).toFixed(1)} dB`]]],
+    ['The top', 'Cassettes lose the highest notes: the top rolls off from here.', [['top', 'Rolls off at', 6000, 20000, 100, (v) => `${(v / 1000).toFixed(1)} kHz`]]],
+    ['Wow and flutter', 'The tape’s speed wobbles: slowly (wow), and quickly (flutter). How far the pitch drifts.', [
+      ['wow', 'Wow', 0, .6, .01, (v) => `${(+v).toFixed(2)} %`],
+      ['flutter', 'Flutter', 0, .3, .01, (v) => `${(+v).toFixed(2)} %`]]],
+    ['Hiss', 'The tape’s own noise, under the music.', [['hiss', 'Level', -90, -36, 1, (v) => (v <= -90 ? 'none' : `${v} dB`)]]],
+    ['Stereo', 'Left and right blur a little: narrower, and bleeding into each other.', [
+      ['width', 'Width', 50, 100, 1, (v) => `${v} %`],
+      ['bleed', 'Bleed', 0, 25, 1, (v) => `${v} %`]]],
+    ['Dropouts', 'Now and then the tape loses touch with the head: the top and the level dip for a moment.', [['drops', 'How often', 0, 10, 1, (v) => (+v ? `${v} a minute` : 'never')]]],
+  ]
+  const saved = JSON.parse(localStorage.getItem('tape-sound-lab') || 'null')
+  let preset = saved?.preset in PRESETS ? saved.preset : 'played'
+  const P = { ...PRESETS[preset], ...(saved?.P ?? {}) }
+  delete P.name; delete P.about
+  const save = () => localStorage.setItem('tape-sound-lab', JSON.stringify({ preset, P }))
+
+  // ---------- the sound ----------
+  let ctx, chain, srcNode, media, loopBuf, loopSrc, analyser, usingFile = false, playing = false, loopAt = 0, loopStart = 0, ab = 'tape'
+  const audio = $('aud') ?? Object.assign(document.createElement('audio'), { id: 'aud', preload: 'auto', loop: true })
+  audio.crossOrigin = 'anonymous'
+  function build() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)()
+    const g = (v = 1) => { const n = ctx.createGain(); n.gain.value = v; return n }
+    const input = g(), dry = g(0), wet = g(1), out = g(1)
+    // warmth: a soft curve (tanh), pushed a little off centre for even harmonics; made up for in level after
+    const pre = g(1), shaper = ctx.createWaveShaper(), post = g(1); shaper.oversample = '4x'
+    const bump = ctx.createBiquadFilter(); bump.type = 'lowshelf'; bump.frequency.value = 85
+    const dip = ctx.createBiquadFilter(); dip.type = 'peaking'; dip.frequency.value = 7000; dip.Q.value = .7
+    const top = ctx.createBiquadFilter(); top.type = 'lowpass'; top.Q.value = .6
+    const top2 = ctx.createBiquadFilter(); top2.type = 'lowpass'; top2.Q.value = .5
+    // wow and flutter: the delay's length wobbles (a slow drift, a slow wobble, a quick flutter)
+    const delay = ctx.createDelay(.1); delay.delayTime.value = .012
+    const lfo = (f, type = 'sine') => { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; const d = g(0); o.connect(d).connect(delay.delayTime); o.start(); return { o, d } }
+    const wow = lfo(.55), drift = lfo(.17), flut = lfo(7.3), flut2 = lfo(11.9, 'triangle')
+    // stereo: narrower (mid/side) and bleeding
+    const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
+    const LL = g(), LR = g(), RL = g(), RR = g()
+    split.connect(LL, 0); split.connect(LR, 0); split.connect(RL, 1); split.connect(RR, 1)
+    LL.connect(merge, 0, 0); RL.connect(merge, 0, 0); LR.connect(merge, 0, 1); RR.connect(merge, 0, 1)
+    // the dropouts dip this
+    const drop = g(1)
+    // hiss: noise, shaped like tape's (most of it up high), in stereo
+    const len = ctx.sampleRate * 3, nb = ctx.createBuffer(2, len, ctx.sampleRate)
+    for (let c = 0; c < 2; c++) { const d = nb.getChannelData(c); for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1 }
+    const noise = ctx.createBufferSource(); noise.buffer = nb; noise.loop = true
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900
+    const hshape = ctx.createBiquadFilter(); hshape.type = 'peaking'; hshape.frequency.value = 5000; hshape.Q.value = .5; hshape.gain.value = 4
+    const hiss = g(0); noise.connect(hp).connect(hshape).connect(hiss).connect(top2); noise.start()
+    input.connect(dry).connect(out)
+    input.connect(pre).connect(shaper).connect(post).connect(bump).connect(dip).connect(top).connect(delay).connect(split)
+    merge.connect(top2).connect(drop).connect(wet).connect(out)
+    analyser = ctx.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = .7
+    out.connect(analyser); out.connect(ctx.destination)
+    chain = { input, dry, wet, pre, shaper, post, bump, dip, top, top2, wow, drift, flut, flut2, LL, LR, RL, RR, hiss, drop }
+    apply(); setAB(ab); dropouts()
+  }
+  function curve(drive, lop) {
+    const n = 2048, c = new Float32Array(n), norm = Math.tanh(drive * (1 + lop)), off = Math.tanh(drive * lop)
+    for (let k = 0; k < n; k++) { const x = k / (n - 1) * 2 - 1; c[k] = (Math.tanh(drive * (x + lop)) - off) / norm }
+    return c
+  }
+  function apply() {
+    save(); if (!chain) return
+    const t = ctx.currentTime, C = chain, ramp = (p, v) => p.setTargetAtTime(v, t, .03)
+    C.shaper.curve = curve(P.drive, P.lopside)
+    ramp(C.post.gain, 1 / (1 + (P.drive - 1) * .12)) // (about as loud as the clean file, so A/B is fair)
+    ramp(C.bump.gain, P.bump); ramp(C.dip.gain, -(20000 - P.top) / 14000 * 2.5)
+    ramp(C.top.frequency, P.top); ramp(C.top2.frequency, Math.min(20000, P.top * 1.4))
+    // pitch drift p (as a fraction) at f Hz: a delay swinging ± p / (2πf) seconds
+    const dep = (pct, f) => pct / 100 / (2 * Math.PI * f)
+    ramp(C.wow.d.gain, dep(P.wow * .7, .55)); ramp(C.drift.d.gain, dep(P.wow * .5, .17))
+    ramp(C.flut.d.gain, dep(P.flutter * .8, 7.3)); ramp(C.flut2.d.gain, dep(P.flutter * .35, 11.9))
+    const w = P.width / 100, b = P.bleed / 100, same = (1 + w) / 2 * (1 - b) + b * .5, other = (1 - w) / 2 * (1 - b) + b * .5
+    ramp(C.LL.gain, same); ramp(C.RR.gain, same); ramp(C.LR.gain, other); ramp(C.RL.gain, other)
+    ramp(C.hiss.gain, P.hiss <= -90 ? 0 : 10 ** (P.hiss / 20))
+  }
+  let dropTimer = 0
+  function dropouts() { // now and then, for a moment, the top and the level dip
+    clearTimeout(dropTimer)
+    const per = P.drops; if (!per) { dropTimer = setTimeout(dropouts, 1000); return }
+    dropTimer = setTimeout(() => {
+      if (chain && playing && ab === 'tape') {
+        const t = ctx.currentTime, d = .05 + Math.random() * .12, deep = .35 + Math.random() * .4
+        chain.drop.gain.setTargetAtTime(1 - deep, t, .008); chain.drop.gain.setTargetAtTime(1, t + d, .03)
+        chain.top2.frequency.setTargetAtTime(2500, t, .008); chain.top2.frequency.setTargetAtTime(Math.min(20000, P.top * 1.4), t + d, .05)
+      }
+      dropouts()
+    }, (60 / per) * (.4 + Math.random() * 1.2) * 1000)
+  }
+  function setAB(v) {
+    ab = v; document.querySelectorAll('[data-ab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ab === v)))
+    if (!chain) return
+    const t = ctx.currentTime, on = v === 'tape'
+    chain.wet.gain.setTargetAtTime(on ? 1 : 0, t, .015); chain.dry.gain.setTargetAtTime(on ? 0 : 1, t, .015)
+    chain.hiss.gain.setTargetAtTime(on && P.hiss > -90 ? 10 ** (P.hiss / 20) : 0, t, .015)
+  }
+
+  // ---------- the made-up loop (until a song's dropped): chords, a bass line, a beat, a melody ----------
+  async function makeLoop() {
+    const sr = 44100, bpm = 92, beat = 60 / bpm, bars = 4, dur = bars * 4 * beat
+    const oc = new OfflineAudioContext(2, Math.ceil(sr * dur), sr)
+    const out = oc.createGain(); out.gain.value = .5; out.connect(oc.destination)
+    const rev = oc.createConvolver(), irl = sr * 1.6, ir = oc.createBuffer(2, irl, sr)
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let k = 0; k < irl; k++) d[k] = (Math.random() * 2 - 1) * (1 - k / irl) ** 3 }
+    rev.buffer = ir; const rg = oc.createGain(); rg.gain.value = .18; rev.connect(rg).connect(out)
+    const pan = (p) => { const n = oc.createStereoPanner(); n.pan.value = p; n.connect(out); n.connect(rev); return n }
+    const hz = (m) => 440 * 2 ** ((m - 69) / 12)
+    function note(m, t, len, vol, p, type = 'triangle', bright = 2400) {
+      const o = oc.createOscillator(), o2 = oc.createOscillator(), f = oc.createBiquadFilter(), e = oc.createGain()
+      o.type = type; o2.type = 'sine'; o.frequency.value = hz(m); o2.frequency.value = hz(m) * 2.002
+      f.type = 'lowpass'; f.frequency.setValueAtTime(bright, t); f.frequency.exponentialRampToValueAtTime(bright / 3, t + len)
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol, t + .008); e.gain.exponentialRampToValueAtTime(.0008, t + len)
+      const e2 = oc.createGain(); e2.gain.value = .25
+      o.connect(f); o2.connect(e2).connect(f); f.connect(e).connect(pan(p)); o.start(t); o2.start(t); o.stop(t + len + .05); o2.stop(t + len + .05)
+    }
+    function hat(t, vol, open) {
+      const nb = oc.createBuffer(1, sr * .3, sr), d = nb.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1
+      const s = oc.createBufferSource(); s.buffer = nb; const f = oc.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 7000
+      const e = oc.createGain(); e.gain.setValueAtTime(vol, t); e.gain.exponentialRampToValueAtTime(.0008, t + (open ? .22 : .05))
+      s.connect(f).connect(e).connect(pan(.35)); s.start(t); s.stop(t + .3)
+    }
+    function kick(t) { const o = oc.createOscillator(), e = oc.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(42, t + .18); e.gain.setValueAtTime(.9, t); e.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(e).connect(pan(0)); o.start(t); o.stop(t + .4) }
+    function snare(t) {
+      const nb = oc.createBuffer(1, sr * .25, sr), d = nb.getChannelData(0); for (let k = 0; k < d.length; k++) d[k] = Math.random() * 2 - 1
+      const s = oc.createBufferSource(); s.buffer = nb; const f = oc.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1900; f.Q.value = .8
+      const e = oc.createGain(); e.gain.setValueAtTime(.5, t); e.gain.exponentialRampToValueAtTime(.001, t + .18); s.connect(f).connect(e).connect(pan(-.05)); s.start(t); s.stop(t + .25)
+    }
+    const chords = [[57, 60, 64, 67], [53, 57, 60, 64], [48, 52, 55, 59], [55, 59, 62, 65]] // Am7, Fmaj7, Cmaj7, G7
+    const bass = [45, 41, 36, 43], mel = [[76, 0], [74, 1.5], [72, 2], [74, 3], [72, 4.5], [69, 5], [67, 6], [69, 7.5], [72, 8], [71, 9.5], [67, 10], [64, 11], [65, 12.5], [67, 13], [71, 14], [74, 15]]
+    for (let b = 0; b < bars; b++) {
+      const t0 = b * 4 * beat
+      chords[b].forEach((m, i) => { note(m, t0 + i * .012, 4 * beat, .09, -.4 + i * .25, 'triangle', 1800); note(m, t0 + 2 * beat + .01, 2 * beat, .05, -.3 + i * .2, 'triangle', 1500) })
+      note(bass[b], t0, 1.4 * beat, .32, 0, 'sawtooth', 500); note(bass[b], t0 + 1.5 * beat, .4 * beat, .25, 0, 'sawtooth', 500); note(bass[b] + 7, t0 + 2.5 * beat, beat, .25, 0, 'sawtooth', 500)
+      for (let q = 0; q < 8; q++) hat(t0 + q * beat / 2, q % 2 ? .08 : .14, q === 7)
+      kick(t0); kick(t0 + 2.5 * beat); snare(t0 + beat); snare(t0 + 3 * beat)
+    }
+    mel.forEach(([m, at]) => note(m, at * beat, beat * .9, .14, .3, 'square', 3200))
+    return oc.startRendering()
+  }
+
+  // ---------- playing ----------
+  const ICON = { play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>', pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></svg>' }
+  const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+  async function ensure() {
+    if (!ctx) build()
+    if (ctx.state === 'suspended') await ctx.resume()
+    if (!loopBuf) loopBuf = await makeLoop()
+  }
+  function loopNow() { return playing && !usingFile ? (loopAt + ctx.currentTime - loopStart) % loopBuf.duration : loopAt }
+  async function play() {
+    await ensure()
+    if (usingFile) { if (!srcNode) { srcNode = ctx.createMediaElementSource(audio); srcNode.connect(chain.input) } await audio.play() }
+    else { loopSrc = ctx.createBufferSource(); loopSrc.buffer = loopBuf; loopSrc.loop = true; loopSrc.connect(chain.input); loopSrc.start(0, loopAt); loopStart = ctx.currentTime }
+    playing = true; ui()
+  }
+  function pause() {
+    if (usingFile) audio.pause()
+    else if (loopSrc) { loopAt = loopNow(); loopSrc.stop(); loopSrc.disconnect(); loopSrc = null }
+    playing = false; ui()
+  }
+  function seekTo(f) {
+    if (usingFile) { if (audio.duration) audio.currentTime = f * audio.duration; return }
+    if (!loopBuf) return
+    const was = playing; if (was) pause(); loopAt = f * loopBuf.duration; if (was) play()
+  }
+  function ui() { $('pp').innerHTML = playing ? ICON.pause : ICON.play; $('pp').setAttribute('aria-label', playing ? 'Pause' : 'Play') }
+  function useFile(f) {
+    if (!f || !f.type.startsWith('audio')) return toast('That isn’t a sound file')
+    if (playing) pause()
+    usingFile = true; audio.src = URL.createObjectURL(f)
+    $('now').innerHTML = `<b></b><span>Dropped here · ${(f.size / 1048576).toFixed(1)} MB</span>`; $('now').querySelector('b').textContent = f.name.replace(/\.[^.]+$/, '')
+    play()
+  }
+  $('pp').onclick = () => (playing ? pause() : play())
+  $('file').onchange = (e) => useFile(e.target.files[0])
+  const drop = $('drop')
+  for (const ev of ['dragenter', 'dragover']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('over') })
+  for (const ev of ['dragleave', 'drop']) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove('over') })
+  drop.addEventListener('drop', (e) => useFile(e.dataTransfer.files[0]))
+  addEventListener('dragover', (e) => e.preventDefault()); addEventListener('drop', (e) => { e.preventDefault(); if (e.target.closest?.('#drop')) return; useFile(e.dataTransfer.files[0]) })
+  let seeking = false
+  $('seek').addEventListener('input', (e) => { seeking = true; fill(e.target) })
+  $('seek').addEventListener('change', (e) => { seeking = false; seekTo(e.target.value / 1000) })
+  document.querySelectorAll('[data-ab]').forEach((b) => (b.onclick = () => setAB(b.dataset.ab)))
+  addEventListener('keydown', (e) => {
+    if (e.target.matches?.('input[type=range]') && e.key !== ' ') return
+    if (e.key === ' ') { e.preventDefault(); playing ? pause() : play() }
+    if (e.key === 'a' || e.key === 'A') setAB('tape')
+    if (e.key === 'b' || e.key === 'B') setAB('clean')
+  })
+  // the clock, the seek bar and the level
+  const bars = Array.from({ length: 36 }, () => $('meter').appendChild(document.createElement('i')))
+  let fd
+  ;(function frame() {
+    requestAnimationFrame(frame)
+    const cur = usingFile ? audio.currentTime : loopBuf ? loopNow() : 0, len = usingFile ? audio.duration || 0 : loopBuf?.duration || 0
+    $('tc').textContent = fmt(cur); $('td').textContent = fmt(len)
+    if (!seeking && len) { $('seek').value = Math.round(cur / len * 1000); fill($('seek')) }
+    if (!analyser) return
+    fd = fd || new Uint8Array(analyser.frequencyBinCount); analyser.getByteFrequencyData(fd)
+    bars.forEach((b, i) => { const k = Math.floor(2 ** (i / 36 * Math.log2(fd.length - 1))); b.style.height = `${2 + fd[k] / 255 * 26}px` })
+  })()
+
+  // ---------- the controls ----------
+  function fill(r) { r.style.setProperty('--fill', `${(r.value - r.min) / (r.max - r.min) * 100}%`) }
+  function renderPresets() {
+    $('presets').innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button type="button" data-preset="${k}" aria-pressed="${k === preset}"><b>${p.name}</b><span>${p.about}</span></button>`).join('')
+  }
+  function renderParts() {
+    $('parts').innerHTML = PARTS.map(([name, about, rows]) => `<div class="part"><b>${name}</b><p>${about}</p>${rows.map(([k, l, min, max, step]) => `<div class="row"><label for="p-${k}">${l}</label><input type="range" id="p-${k}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${P[k]}"><output id="o-${k}"></output></div>`).join('')}</div>`).join('')
+    outputs()
+  }
+  function outputs() {
+    for (const [, , rows] of PARTS) for (const [k, , , , , f] of rows) { $('o-' + k).textContent = f(P[k]); fill($('p-' + k)) }
+  }
+  $('parts').addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; P[k] = +e.target.value; outputs(); apply() })
+  $('presets').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-preset]'); if (!b) return
+    preset = b.dataset.preset; const { name, about, ...v } = PRESETS[preset]; Object.assign(P, v)
+    renderPresets(); renderParts(); apply(); setAB('tape')
+  })
+  $('reset').onclick = () => { const { name, about, ...v } = PRESETS[preset]; Object.assign(P, v); renderParts(); apply(); toast(`Back to “${PRESETS[preset].name}”`) }
+  $('copy').onclick = () => { const txt = JSON.stringify({ tape: preset, ...P }); navigator.clipboard?.writeText(txt).then(() => toast('Copied the settings: paste them back to me'), () => toast(txt)) }
+  let tt; function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => el.classList.remove('on'), 2400) }
+  renderPresets(); renderParts(); ui()
+})()
+</script>
+</body>
+</html>
