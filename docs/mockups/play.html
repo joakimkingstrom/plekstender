@@ -430,7 +430,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   </div>
 
   <div class="np" id="np" role="region" aria-label="Now playing">
-    <svg class="npprog" id="npprog" aria-hidden="true"><path class="tr" id="ptr"/><path class="fl" id="pfl" pathLength="1"/></svg>
+    <svg class="npprog" id="npprog" aria-hidden="true"><path class="tr" id="ptr"/><path class="fl" id="pfl"/></svg>
     <div class="npclip" id="npclip">
       <div class="npbg"></div>
       <div class="parts" id="parts">
@@ -776,16 +776,28 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
     const len = g.w + (R.L - g.w) * m, [rx, ry] = R.at(0)
     // Walk the line, its heading the ring's eased by m; (fx, fy) walks the ring itself, and the
     // difference (a pixel at most, from the steps) is taken out so it lands exactly on the ring.
-    let x = rx * m, y = .5 + (ry - .5) * m, fx = rx, fy = ry, d = ''
+    let x = rx * m, y = .5 + (ry - .5) * m, fx = rx, fy = ry
+    const pts = []
     for (let k = 0; k <= PN; k++) {
       const [ex, ey] = R.at((k / PN) * R.L)
-      d += (k ? 'L' : 'M') + (x + m * (ex - fx)).toFixed(1) + ' ' + (y + m * (ey - fy)).toFixed(1)
+      pts.push([x + m * (ex - fx), y + m * (ey - fy)])
       const th = R.at(((k + .5) / PN) * R.L)[2]
       x += Math.cos(m * th) * len / PN; y += Math.sin(m * th) * len / PN
       fx += Math.cos(th) * R.L / PN; fy += Math.sin(th) * R.L / PN
     }
-    $('ptr').setAttribute('d', d); $('pfl').setAttribute('d', d)
+    progPts = pts
+    $('ptr').setAttribute('d', pts.map(([px, py], k) => (k ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1)).join(''))
+    drawPlayed()
     $('npprog').classList.toggle('moving', m > 0 && m < 1)
+  }
+  // The played part is its own path, drawn up to the spot (a dash pattern along the line would do, but
+  // Safari repeats it).
+  let progPts = []
+  function drawPlayed() {
+    if (!progPts.length || !now()) return
+    const f = Math.min(1, t / now().len) * PN, k = Math.floor(f), out = progPts.slice(0, k + 1)
+    if (k < PN) { const [ax, ay] = progPts[k], [bx, by] = progPts[k + 1], u = f - k; out.push([ax + (bx - ax) * u, ay + (by - ay) * u]) }
+    $('pfl').setAttribute('d', f > 0 ? out.map(([px, py], i) => (i ? 'L' : 'M') + px.toFixed(1) + ' ' + py.toFixed(1)).join('') : '')
   }
   let G = null, anim = 0, npAt = null, lastMove = ['bar', 'm']
   function moveTo(state, animate) {
@@ -838,7 +850,7 @@ body.sizing :is(.qside, .iside, .stagewrap, .edge) { transition: none !important
   function tick() {
     const n = now(), p = Math.min(1, t / n.len)
     $('cur').textContent = fmt(t); $('dur').textContent = fmt(n.len)
-    $('knob').style.left = p * 100 + '%'; $('pfl').setAttribute('stroke-dasharray', `${p} 2`)
+    $('knob').style.left = p * 100 + '%'; drawPlayed()
     const fp = $('ffill'); if (fp) { fp.style.width = p * 100 + '%'; $('fknob').style.left = p * 100 + '%'; $('fcur').textContent = fmt(t); $('fdur').textContent = fmt(n.len) }
     tickLyrics()
   }
