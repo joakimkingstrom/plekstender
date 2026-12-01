@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--
+  Phase 0 spike for the Plex client (Play mode), the browser's side (spikes 1, 5 and 7):
+  which audio files this browser plays as they are, what its audio output is, and whether
+  media keys, output choice, AirPlay and the Remote Playback API (casting) are there.
+  Open this file in each browser you'd use (Chrome, Safari, Firefox), press "Copy", and
+  paste the result in the chat. Nothing is sent anywhere.
+-->
+<title>Plekstender: browser check for the player</title>
+<style>
+  body { font: 14px/1.45 system-ui, sans-serif; margin: 24px; max-width: 900px; color: #16191d; background: #f5f5f3; }
+  @media (prefers-color-scheme: dark) { body { color: #eceef1; background: #121417; } td, th { border-color: #31363e !important; } }
+  h1 { font-size: 1.2rem; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; }
+  td, th { border-bottom: 1px solid #d9dcdf; padding: 4px 8px; text-align: left; font-variant-numeric: tabular-nums; }
+  .yes { color: #1d8c7c; font-weight: 600; } .maybe { color: #b7791f; font-weight: 600; } .no { color: #c0392b; }
+  button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #888; cursor: pointer; }
+  pre { white-space: pre-wrap; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Browser check for the player</h1>
+<p>Which audio this browser plays as it is (without Plex transcoding it), and what it offers a player. Press <b>Start audio</b> once (browsers only report the audio output after a click), then <b>Copy</b>.</p>
+<p><button id="start" type="button">Start audio</button> <button id="copy" type="button">Copy</button> <span id="copied"></span></p>
+<table id="types"><thead><tr><th>Type</th><th>&lt;audio&gt; plays it</th><th>Media Source</th></tr></thead><tbody></tbody></table>
+<table id="facts"><tbody></tbody></table>
+<pre id="out"></pre>
+<script>
+(() => {
+  const TYPES = [
+    ['FLAC', 'audio/flac'], ['FLAC in Ogg', 'audio/ogg; codecs="flac"'], ['FLAC in MP4', 'audio/mp4; codecs="flac"'],
+    ['MP3', 'audio/mpeg'], ['AAC (M4A)', 'audio/mp4; codecs="mp4a.40.2"'], ['ALAC (M4A)', 'audio/mp4; codecs="alac"'],
+    ['Opus', 'audio/ogg; codecs="opus"'], ['Opus in WebM', 'audio/webm; codecs="opus"'], ['Vorbis', 'audio/ogg; codecs="vorbis"'],
+    ['WAV', 'audio/wav'], ['WAV (x-wav)', 'audio/x-wav'], ['AIFF', 'audio/aiff'], ['WavPack', 'audio/x-wavpack'], ['APE', 'audio/x-ape'], ['DSD (DSF)', 'audio/x-dsf'],
+  ]
+  const report = { userAgent: navigator.userAgent, types: {}, audio: {}, features: {} }
+  const tbody = document.querySelector('#types tbody')
+  const a = document.createElement('audio')
+  for (const [name, type] of TYPES) {
+    const plays = a.canPlayType(type) || 'no'
+    const mse = typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(type) ? 'yes' : 'no'
+    report.types[name] = { audio: plays, mediaSource: mse }
+    const cls = (v) => (v === 'probably' || v === 'yes' ? 'yes' : v === 'maybe' ? 'maybe' : 'no')
+    tbody.insertAdjacentHTML('beforeend', `<tr><td>${name} <small>${type}</small></td><td class="${cls(plays)}">${plays}</td><td class="${cls(mse)}">${mse}</td></tr>`)
+  }
+  const f = report.features
+  f.mediaSession = 'mediaSession' in navigator
+  f.mediaSessionActions = f.mediaSession ? ['play', 'pause', 'nexttrack', 'previoustrack', 'seekto', 'seekforward', 'seekbackward'].filter((act) => { try { navigator.mediaSession.setActionHandler(act, () => {}); navigator.mediaSession.setActionHandler(act, null); return true } catch { return false } }) : []
+  f.remotePlayback = 'remote' in HTMLMediaElement.prototype // casting from an <audio> element (Chrome: Cast; Safari: AirPlay)
+  f.airPlay = 'WebKitPlaybackTargetAvailabilityEvent' in window
+  f.chooseOutput = typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype
+  f.chooseOutputOnAudio = 'setSinkId' in HTMLMediaElement.prototype
+  f.chromeCastSdkPossible = !!window.chrome // the Cast sender SDK is Chrome only
+  f.audioWorklet = typeof AudioWorkletNode !== 'undefined'
+  f.wakeLock = 'wakeLock' in navigator
+  f.preservesPitch = 'preservesPitch' in HTMLMediaElement.prototype
+  const facts = document.querySelector('#facts tbody')
+  const show = () => {
+    facts.innerHTML = Object.entries({ ...report.audio, ...f }).map(([k, v]) => `<tr><th>${k}</th><td>${Array.isArray(v) ? v.join(', ') : v}</td></tr>`).join('')
+    document.getElementById('out').textContent = JSON.stringify(report, null, 2)
+  }
+  show()
+  document.getElementById('start').onclick = async () => {
+    const C = window.AudioContext || window.webkitAudioContext
+    if (!C) { report.audio.error = 'no AudioContext'; return show() }
+    const ctx = new C()
+    await ctx.resume()
+    report.audio = {
+      sampleRate: ctx.sampleRate, baseLatency: ctx.baseLatency, outputLatency: ctx.outputLatency,
+      maxChannels: ctx.destination.maxChannelCount, state: ctx.state,
+    }
+    // What 96 kHz asks for: does the browser give it, or resample to the device's rate?
+    try { const hi = new C({ sampleRate: 96000 }); report.audio.asked96k = hi.sampleRate; hi.close() } catch (e) { report.audio.asked96k = 'refused' }
+    if (navigator.mediaDevices?.enumerateDevices) {
+      const outs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audiooutput')
+      report.audio.outputs = outs.length // (names need a permission, and aren't needed)
+    }
+    ctx.close()
+    show()
+  }
+  document.getElementById('copy').onclick = () => {
+    const text = JSON.stringify(report)
+    navigator.clipboard.writeText(text).then(() => (document.getElementById('copied').textContent = 'Copied: paste it in the chat.'), () => (document.getElementById('copied').textContent = 'Select the text below and copy it.'))
+  }
+})()
+</script>
+</body>
+</html>
