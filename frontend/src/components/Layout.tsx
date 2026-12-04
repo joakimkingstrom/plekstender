@@ -10,7 +10,7 @@ import { usePlayingColour } from '../player/coverColour'
 import { setFades, setLevelling, setPlayerOptions } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
-import { useTheme } from '../theme'
+import { useStyle, useTheme } from '../theme'
 import { useRoomForBackgrounds } from '../motion'
 import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
@@ -232,6 +232,12 @@ export function Layout() {
   useEffect(() => {
     if (savedTheme) setTheme(savedTheme)
   }, [savedTheme, setTheme])
+  // So does a style (Soft or Pop), kept with it.
+  const [, setStyle] = useStyle()
+  const savedStyle = me?.preferences?.style ?? null
+  useEffect(() => {
+    if (savedStyle) setStyle(savedStyle)
+  }, [savedStyle, setStyle])
 
   if (isPending) {
     return <PageLoader />

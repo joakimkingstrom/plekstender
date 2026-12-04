@@ -419,7 +419,7 @@ function WidgetList({
             // Each in its own card (the page was flat without them); dashed while editing.
             data-size={size}
             data-rows={box.h}
-            className={`relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
+            className={`pop-card relative flex min-w-0 flex-col rounded-2xl border bg-surface p-4 sm:p-5 ${SPAN[box.w]} ${editing ? 'border-dashed border-border' : 'border-border'} ${lifted ? 'z-10 border-solid border-accent shadow-2xl' : ''}`}
             style={lifted ? { transform: `translate(${drag.dx}px, ${drag.dy}px)` } : undefined}
           >
             <div className="mb-3 flex items-center gap-2">

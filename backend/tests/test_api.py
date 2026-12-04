@@ -197,6 +197,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "style": None,
         "achievements": True,
         "player": {
             "tap": "one",
@@ -271,6 +272,7 @@ async def test_preferences_follow_the_account(app: FastAPI, plex: FakePlex) -> N
             "delete_unit": "weeks",
         },
         "theme": None,
+        "style": None,
         "achievements": True,
         "player": {
             "tap": "one",
