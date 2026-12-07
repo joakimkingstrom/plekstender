@@ -10002,6 +10002,11 @@ export interface components {
              * @description The commit the image was built from, if known.
              */
             commit: string | null;
+            /**
+             * Api
+             * @description The API's fingerprint: the desktop app uses its own copy of Play while it's the one that copy was built for.
+             */
+            api: string;
             /** Database */
             database: boolean;
             worker: components["schemas"]["WorkerHealth"];

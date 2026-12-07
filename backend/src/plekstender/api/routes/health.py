@@ -5,12 +5,13 @@ from __future__ import annotations
 import datetime as dt
 import logging
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from plekstender import __commit__, __version__
 from plekstender.api.deps import DbDep
+from plekstender.api.fingerprint import api_fingerprint
 from plekstender.api.schemas import HealthOut, WorkerHealth
 from plekstender.db.instance import get_worker_heartbeat
 
@@ -27,7 +28,7 @@ def worker_is_healthy(last: dt.datetime | None, now: dt.datetime | None = None) 
 
 
 @router.get("/health", response_model=HealthOut)
-async def health(db: DbDep, response: Response) -> HealthOut:
+async def health(db: DbDep, request: Request, response: Response) -> HealthOut:
     database = True
     heartbeat = None
     try:
@@ -43,6 +44,7 @@ async def health(db: DbDep, response: Response) -> HealthOut:
         status="ok" if database and worker.healthy else "degraded",
         version=__version__,
         commit=__commit__,
+        api=api_fingerprint(request.app),
         database=database,
         worker=worker,
     )

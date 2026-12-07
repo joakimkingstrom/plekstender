@@ -163,6 +163,10 @@ class HealthOut(BaseModel):
     status: Literal["ok", "degraded"]
     version: str = Field(description="e.g. 0.1.212 for a published image; ends in -dev otherwise.")
     commit: str | None = Field(description="The commit the image was built from, if known.")
+    api: str = Field(
+        description="The API's fingerprint: the desktop app uses its own copy of Play while it's "
+        "the one that copy was built for."
+    )
     database: bool
     worker: WorkerHealth
 
