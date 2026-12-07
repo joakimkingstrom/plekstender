@@ -18,6 +18,51 @@ class PreviewOut(BaseModel):
     quiet_intro: bool = Field(description="Silent or near-silent for 8 seconds or more.")
 
 
+class TableArtists(BaseModel):
+    key: list[int]
+    name: list[str | None]
+
+
+class TableAlbums(BaseModel):
+    key: list[int]
+    year: list[int | None]
+
+
+class TableTracks(BaseModel):
+    """One list per column, each track at the same place in each."""
+
+    key: list[int]
+    section: list[int] = Field(description="Its library: a place in `sections`.")
+    artist: list[int | None]
+    album: list[int | None]
+    title: list[str]
+    title_norm: list[str] = Field(description="The title it's matched by across versions.")
+    credit: list[str | None] = Field(
+        description="The artist it's credited to, when not the album's artist."
+    )
+    by: list[int | None] = Field(
+        description="Who it's by, matched across albums (compilations too): a place in `by`."
+    )
+    popularity: list[int] = Field(description="Last.fm listeners (0: not known).")
+    rating: list[float | None] = Field(description="The person's, 0-10.")
+    energy: list[float | None] = Field(description="-1 calm ... 1 loud, when anything says.")
+    heard: list[int | None] = Field(
+        description="When last heard (Plex's last play or a listen in the history), Unix seconds."
+    )
+    plays: list[int] = Field(description="How often (Plex's plays or the history's listens).")
+
+
+class TrackTableOut(BaseModel):
+    """What the player's DJs need to know of every track the person can see, by column."""
+
+    version: str = Field(description="Asked again with it (If-None-Match): 304 if unchanged.")
+    sections: list[str]
+    by: list[str] = Field(description="Who tracks are by, as matched across albums.")
+    artists: TableArtists
+    albums: TableAlbums
+    tracks: TableTracks
+
+
 class QueueAlbumExtra(BaseModel):
     """What Plekstender knows of an album in a play queue, beyond what Plex gives."""
 
@@ -266,9 +311,6 @@ class StationRules(BaseModel):
 
 
 StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
-# A DJ for anything that plays (an album, a playlist, tracks): Plekstender's bridge, or one of
-# the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
-GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
 
 
 class StationSpec(BaseModel):
@@ -316,25 +358,11 @@ class RadioStationOut(RadioStationIn):
     )
 
 
-class RadioNextIn(BaseModel):
-    """The next songs for a station: what it is, what it has played (oldest first, so the
-    last is the song to go on from), and how long it has been on."""
+class StationSourceOut(BaseModel):
+    """A station's tracks to pick from (the player's DJ picks), one version of each, without
+    what it leaves out."""
 
-    station: StationSpec
-    history: list[int] = Field(default_factory=list, max_length=500)
-    count: int = Field(default=5, ge=1, le=15)
-    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
-
-
-class GuestDjIn(BaseModel):
-    """A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
-    right after it), the next of yours after it (for the sonic paths), and what's in the queue
-    (not played again)."""
-
-    dj: GuestDj
-    after: int
-    next: int | None = None
-    avoid: list[int] = Field(default_factory=list, max_length=2000)
+    keys: list[int]
 
 
 class DirectConnection(BaseModel):
@@ -361,34 +389,12 @@ class PlexDirectOut(BaseModel):
     )
 
 
-class RadioSong(BaseModel):
-    rating_key: int
-    title: str
-    artist: str | None
-    bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
-
-
-class RadioNextOut(BaseModel):
-    songs: list[RadioSong]
-    close: bool = Field(
-        default=False,
-        description="The bridge DJ put nothing in because the two already sound close enough "
-        "(rather than finding nothing).",
-    )
-
-
-class MoarIn(BaseModel):
-    """The song playing, and the songs already in the queue around it (not picked again)."""
-
-    rating_key: int
-    exclude: list[int] = Field(default_factory=list, max_length=500)
-
-
-class MoarOut(BaseModel):
-    rating_key: int
-    title: str
-    artist: str | None
-
-
 class MoarSeenOut(BaseModel):
     count: int = Field(description="Songs MOAR! has added in the last 30 days (left out).")
+    keys: list[int] = Field(default_factory=list, description="Those songs.")
+
+
+class MoarAddedIn(BaseModel):
+    """A song MOAR! (in the player) just added: left out for 30 days."""
+
+    rating_key: int

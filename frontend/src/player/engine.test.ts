@@ -2,6 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 // (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
 vi.mock('./plexQueue', () => import('../test/queuesAsCalls'))
+// (The DJs as plain calls too: their picking is player/dj/*.test.ts's.)
+vi.mock('./dj/guest', async (real) => ({ ...(await real<object>()), ...(await import('../test/djAsCalls')).guest }))
+vi.mock('./dj/stations', async (real) => ({ ...(await real<object>()), ...(await import('../test/djAsCalls')).stations }))
+vi.mock('./dj/moar', async (real) => ({ ...(await real<object>()), ...(await import('../test/djAsCalls')).moar }))
 
 /**
  * The engine against a fake server (fetch) and fake audio elements (jsdom has no playback):

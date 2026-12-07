@@ -12,7 +12,7 @@ import type { Queue, QueueSource } from '../player/plexQueue'
  *   vi.mock('../player/plexQueue', () => import('../test/queuesAsCalls'))
  */
 
-async function call<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const search = new URLSearchParams(
     Object.entries(query ?? {})
       .filter(([, v]) => v !== undefined && v !== null)
