@@ -5,9 +5,9 @@ import { roundButton } from './looks'
 
 const ICON = 'M2 16a5 5 0 0 1 5 5M2 12a9 9 0 0 1 9 9M2 8.5V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'
 
-/** What the one button does: Chromecast in Chrome, AirPlay in Safari. */
-function useCastOrAirPlay(soundOnly: boolean) {
-  const picker = () => pickAirPlay(!soundOnly)
+/** What the one button does: Chromecast in Chrome, AirPlay in Safari (the sound). */
+function useCastOrAirPlay() {
+  const picker = () => pickAirPlay()
   const cast = useCast()
   const air = useAirPlay()
   if (cast.connected)
@@ -24,11 +24,7 @@ function useCastOrAirPlay(soundOnly: boolean) {
       on: false,
       can: air.available,
       label: 'AirPlay',
-      tip: air.available
-        ? soundOnly
-          ? 'Play the sound on an AirPlay speaker or TV'
-          : 'Play it on an AirPlay speaker or TV'
-        : 'No AirPlay speakers or TVs found on this network',
+      tip: air.available ? 'Play the sound on an AirPlay speaker or TV' : 'No AirPlay speakers or TVs found on this network',
       go: picker,
     }
   if (cast.available)
@@ -48,10 +44,9 @@ function useCastOrAirPlay(soundOnly: boolean) {
   }
 }
 
-/** Chromecast or AirPlay, one button: round in now playing (AirPlay the sound only there),
- * plain in the bar. */
+/** Chromecast or AirPlay, one button: round in now playing, plain in the bar. */
 export function CastButton({ round = false }: { round?: boolean }) {
-  const c = useCastOrAirPlay(round)
+  const c = useCastOrAirPlay()
   const look = round
     ? `${roundButton} ${c.on ? 'bg-accent/20 text-accent' : 'bg-surface/50 text-muted'}`
     : `flex size-9 items-center justify-center rounded-full transition-colors ${c.on ? 'text-accent hover:bg-surface-2' : 'text-muted hover:bg-surface-2 hover:text-text'}`

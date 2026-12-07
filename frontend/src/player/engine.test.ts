@@ -907,26 +907,6 @@ it('casts: the TV plays each song, here goes quiet, and taking it back picks up 
   expect(e.getPlayerState()).toMatchObject({ index: 1, position: 12, status: 'paused' })
 })
 
-it('plays each track as its now-playing screen while on AirPlay, from where it was', async () => {
-  served = queue(songs([300, 301]))
-  answers.set('/airplay', { base: 'http://music.local/api/cast/tv/KEY' })
-  const e = await engine()
-  await e.start(5, { kind: 'album', key: 200 })
-  const deck = () => e.playingElement()
-  expect(deck().src).toContain(`${PLEX}/library/parts/300/`)
-  await e.setAirPlayScreen(true)
-  await flush()
-  // A lossless file (FLAC): the screen with its sound as ALAC.
-  expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/300.mp4?l=1')
-  expect(requests.filter((r) => r.path.endsWith('/airplay'))).toHaveLength(1)
-  e.next()
-  await flush()
-  expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/301.mp4?l=1')
-  // Off again: the stream, as before.
-  await e.setAirPlayScreen(false)
-  expect(deck().src).toContain(`${PLEX}/library/parts/301/`)
-})
-
 it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {
   served = queue([
     {

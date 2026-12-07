@@ -21,12 +21,6 @@ export function playerId(): string {
 
 const headers = () => ({ 'x-plekstender-player': playerId() })
 
-/** Where an Apple TV gets the person's tracks as now-playing screens (a signed key, for 12
- * hours): {base}/{rating_key}.mp4. */
-export function airplayBase(serverId: number): Promise<string> {
-  return unwrap(api.POST('/api/servers/{server_id}/airplay', { params: { path: { server_id: serverId } } })).then((r) => r.base)
-}
-
 export function createQueue(serverId: number, source: QueueSource): Promise<Queue> {
   return unwrap(
     api.POST('/api/servers/{server_id}/player/queues', {

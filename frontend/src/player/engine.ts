@@ -12,14 +12,13 @@ import {
   removeFromQueue,
   sendTimeline,
   shuffleQueue,
-  airplayBase,
   type Queue,
   type QueueItem,
   type QueueSource,
 } from '../api/player'
 import { onPreviewPlay, stopAudio } from '../audio'
 import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } from './fades'
-import { isLossless, targetFor, type Target } from './quality'
+import { targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
 import { hasDirect, plexSource, prepareDirect, staleDirect, stopConversion } from './plexDirect'
@@ -684,18 +683,10 @@ export function streamTarget(item: QueueItem): Target | null {
   return targetFor(item, browserPlays(item))
 }
 
-// AirPlay: an Apple TV fetches what it plays itself (it can't sign in), and shows a video's
-// picture. So while AirPlay is on, each track is its now-playing screen (a still video, by a
-// signed key); a speaker just plays its sound.
-let tv: { serverId: number; base: string } | null = null
-let tvWanted = false
-
-/** Where a deck gets a track from, from `at` seconds: its now-playing screen while AirPlay is
- * on; else straight from Plex (plexDirect.ts): the file as it is, or Plex's MP3 of it. Null:
- * no way to Plex. */
+/** Where a deck gets a track from, from `at` seconds: straight from Plex (plexDirect.ts), the
+ * file as it is or Plex's MP3 of it. (On AirPlay too: the Apple TV or speaker fetches the same
+ * address itself, the token in it.) Null: no way to Plex. */
 function sourceFor(item: QueueItem, at = 0): { src: string; converted: boolean } | null {
-  if (tv && tv.serverId === state.serverId)
-    return { src: `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`, converted: false }
   const target = streamTarget(item)
   const src = plexSource(state.serverId!, item, target, target === null ? 0 : at)
   return src ? { src, converted: target !== null } : null
@@ -724,40 +715,6 @@ function seekDeck(deck: Deck, item: QueueItem, at: number) {
   const was = !deck.el.paused
   setSource(deck, item, at)
   if (was) void deck.el.play().catch(() => undefined)
-}
-
-/** The playing track again, from where it is (its source has changed). */
-function reloadPlaying() {
-  const item = current()
-  if (!decks || !item) return
-  const deck = playing()
-  if (deck.itemId !== item.item_id) return
-  const at = timeOn(deck)
-  const was = !deck.el.paused
-  setSource(deck, item, at)
-  if (was) void deck.el.play().catch(() => undefined)
-}
-
-/** AirPlay on or off (airplay.ts): tracks become their now-playing screens, or back. */
-export async function setAirPlayScreen(on: boolean): Promise<void> {
-  tvWanted = on
-  if (!on) {
-    if (tv) {
-      tv = null
-      reloadPlaying()
-    }
-    return
-  }
-  const serverId = state.serverId
-  if (serverId === null || tv?.serverId === serverId) return
-  try {
-    const base = await airplayBase(serverId)
-    if (!tvWanted || state.serverId !== serverId) return
-    tv = { serverId, base }
-    reloadPlaying()
-  } catch {
-    // (no key: the sound only, as before)
-  }
 }
 
 // --- playing ------------------------------------------------------------------------------
