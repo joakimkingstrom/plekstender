@@ -20,7 +20,7 @@ import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } fro
 import { targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
-import { hasDirect, plexSource, plexTimeline, prepareDirect, staleDirect, stopConversion } from './plexDirect'
+import { hasDirect, plexSource, plexTimeline, prepareDirect, staleDirect, stopConversion, UNREACHABLE } from './plexDirect'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -780,8 +780,7 @@ async function playIndex(
     set({ status: 'loading' })
     const serverId = state.serverId
     if (!(await prepareDirect(serverId))) {
-      if (state.serverId === serverId)
-        set({ status: 'paused', error: 'Your Plex server can’t be reached from this browser, so nothing can play. Try again in a while.' })
+      if (state.serverId === serverId) set({ status: 'paused', error: UNREACHABLE })
       return
     }
     if (state.serverId !== serverId || state.items[index]?.item_id !== item.item_id) return

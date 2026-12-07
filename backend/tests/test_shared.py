@@ -17,7 +17,6 @@ from plekstender import cli, db, origins, shared, sharing
 from plekstender.config import get_settings
 from plekstender.db.instance import set_tailscale_url
 from plekstender.db.models import ShareLink
-from plekstender.player.queues import queue_lock
 from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
@@ -45,11 +44,6 @@ async def test_a_lock_is_one_holders_across_processes(migrated_db: None) -> None
         async with shared.lock("thing"):
             raise RuntimeError("went wrong")
     assert not await held_elsewhere("thing")
-    # A queue's writer holds its queue's, and only that one.
-    async with queue_lock("7", 42):
-        assert await held_elsewhere("queue:7:42")
-        assert not await held_elsewhere("queue:7:43")
-    assert not await held_elsewhere("queue:7:42")
 
 
 async def test_turns_at_a_service_are_handed_out_one_interval_apart(

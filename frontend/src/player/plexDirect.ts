@@ -1,4 +1,4 @@
-import { api, unwrap } from '../api/client'
+import { ApiError, api, unwrap } from '../api/client'
 import { playerId, type QueueItem } from '../api/player'
 
 /**
@@ -19,7 +19,10 @@ import { playerId, type QueueItem } from '../api/player'
  * and no ranges, so it's started again from where it's moved to (`offset`).
  */
 
-type Direct = { serverId: number; base: string; token: string; client: string; at: number }
+type Direct = { serverId: number; base: string; token: string; client: string; machine: string; at: number }
+
+/** What the player says when Plex can't be reached from here. */
+export const UNREACHABLE = 'Your Plex server can’t be reached from this browser, so nothing can play. Try again in a while.'
 
 const PROBE_MS = 3000
 const FRESH_MS = 6 * 60 * 60 * 1000 // (Plex's short-lived tokens last two days)
@@ -44,7 +47,7 @@ async function answers(base: string, token: string): Promise<boolean> {
 
 async function find(serverId: number): Promise<Direct | null> {
   try {
-    const { connections, token, client } = await unwrap(
+    const { connections, token, client, machine } = await unwrap(
       api.POST('/api/servers/{server_id}/player/direct', { params: { path: { server_id: serverId } } }),
     )
     if (!token) return null
@@ -52,7 +55,7 @@ async function find(serverId: number): Promise<Direct | null> {
     const bases = connections.map((c) => c.uri.replace(/\/+$/, '')).filter((b) => !secure || b.startsWith('https://'))
     // All at once (one that doesn't answer takes the whole wait); the first in order that does.
     const tries = bases.map((base) => answers(base, token))
-    for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, client, at: Date.now() }
+    for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, client, machine, at: Date.now() }
   } catch {
     // (Plekstender couldn't say)
   }
@@ -176,9 +179,56 @@ export async function plexLyricsText(serverId: number, ratingKey: number): Promi
   return resp.ok ? resp.text() : null
 }
 
-/** This player's name in Plex: the one Plekstender makes its queues as, so Plex sees one
- * player for its queue, its plays and its conversions. */
+/** This player's name in Plex, so Plex sees one player for its queue, its plays and its
+ * conversions. */
 const clientId = (d: Direct) => `${d.client}-${playerId()}`
+
+/** Who's asking, as Plex's own players say it (in the address: a header of our own would make
+ * the browser ask Plex first, for each call). */
+const asPlayer = (d: Direct) => ({
+  'X-Plex-Client-Identifier': clientId(d),
+  'X-Plex-Product': 'Plekstender',
+  'X-Plex-Device': 'Browser',
+  'X-Plex-Device-Name': 'Plekstender player',
+  'X-Plex-Platform': 'Chrome',
+})
+
+/** The Plex server's machine identifier (for its play queues' addresses), once found. */
+export async function plexMachine(serverId: number): Promise<string> {
+  const d = await prepareDirect(serverId)
+  if (!d) throw new ApiError(503, UNREACHABLE)
+  return d.machine
+}
+
+/** Asks Plex as this player (its play queues), its answer's MediaContainer back. Fails as
+ * Plekstender's own calls do (`ApiError`): 503 when Plex can't be reached from here, 404 when
+ * it hasn't got it, 502 when it said no. */
+export async function plexCall(
+  serverId: number,
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  params: Record<string, string | number> = {},
+): Promise<Record<string, unknown>> {
+  const d = await prepareDirect(serverId)
+  if (!d) throw new ApiError(503, UNREACHABLE)
+  const query = new URLSearchParams({
+    ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+    ...asPlayer(d),
+    'X-Plex-Token': d.token,
+  })
+  let resp: Response
+  try {
+    resp = await fetch(`${d.base}${path}?${query}`, { method, mode: 'cors', credentials: 'omit', headers: { Accept: 'application/json' } })
+  } catch {
+    staleDirect(serverId) // (the address stopped answering: looked for again next time)
+    throw new ApiError(503, UNREACHABLE)
+  }
+  if (resp.status === 401) staleDirect(serverId) // (the token ran out)
+  if (resp.status === 404) throw new ApiError(404, 'Not on the server')
+  if (!resp.ok) throw new ApiError(502, 'Plex couldn’t do that')
+  const data = (await resp.json().catch(() => null)) as { MediaContainer?: Record<string, unknown> } | null
+  return data?.MediaContainer ?? {}
+}
 
 /** The player's state for the person's Now Playing and play counts in Plex, as Plexamp tells
  * it: `state` (playing, paused, buffering, stopped), where (`time` ms) and the track. Told
@@ -188,11 +238,7 @@ export function plexTimeline(serverId: number, params: Record<string, string | n
   const query = new URLSearchParams({
     ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
     hasMDE: '1',
-    'X-Plex-Client-Identifier': clientId(found),
-    'X-Plex-Product': 'Plekstender',
-    'X-Plex-Device': 'Browser',
-    'X-Plex-Device-Name': 'Plekstender player',
-    'X-Plex-Platform': 'Chrome',
+    ...asPlayer(found),
   })
   // (keepalive: a "stopped" sent as the page closes still gets there.)
   void fetch(`${found.base}/:/timeline?${query}&X-Plex-Token=${encodeURIComponent(found.token)}`, {

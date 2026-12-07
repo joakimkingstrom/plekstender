@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+// (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
+vi.mock('./plexQueue', () => import('../test/queuesAsCalls'))
+
 /**
  * The engine against a fake server (fetch) and fake audio elements (jsdom has no playback):
  * playing makes them fire `playing`, pausing fires `pause`, and a test ends a song with

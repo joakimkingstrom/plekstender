@@ -3,10 +3,9 @@ import { plexLevels, plexLyricsText } from '../player/plexDirect'
 import { parseLyrics, RANK } from '../player/lyricsParse'
 import { api, unwrap, type Schemas } from './client'
 
-export type QueueItem = Schemas['QueueItemOut']
-export type Queue = Schemas['QueueOut']
-/** What to play (`shuffle` defaults to false). */
-export type QueueSource = Omit<Schemas['QueueCreate'], 'shuffle'> & { shuffle?: boolean }
+// Play queues are kept straight in Plex, by the player.
+export type { Queue, QueueItem, QueueSource } from '../player/plexQueue'
+export { addToQueue, createQueue, fetchQueue, moveInQueue, removeFromQueue, shuffleQueue } from '../player/plexQueue'
 
 const PLAYER_KEY = 'plekstender-player-id'
 
@@ -18,43 +17,6 @@ export function playerId(): string {
     localStorage.setItem(PLAYER_KEY, id)
   }
   return id
-}
-
-const headers = () => ({ 'x-plekstender-player': playerId() })
-
-export function createQueue(serverId: number, source: QueueSource): Promise<Queue> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/queues', {
-      params: { path: { server_id: serverId }, header: headers() },
-      body: { ...source, shuffle: source.shuffle ?? false },
-    }),
-  )
-}
-
-export function fetchQueue(serverId: number, queueId: number, center?: number, window = 30): Promise<Queue> {
-  return unwrap(
-    api.GET('/api/servers/{server_id}/player/queues/{queue_id}', {
-      params: { path: { server_id: serverId, queue_id: queueId }, query: { center, window }, header: headers() },
-    }),
-  )
-}
-
-export function shuffleQueue(serverId: number, queueId: number, shuffle: boolean): Promise<Queue> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/shuffle', {
-      params: { path: { server_id: serverId, queue_id: queueId }, header: headers() },
-      body: { shuffle },
-    }),
-  )
-}
-
-export function addToQueue(serverId: number, queueId: number, ratingKeys: number[], afterItemId: number | null): Promise<Queue> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/items', {
-      params: { path: { server_id: serverId, queue_id: queueId }, header: headers() },
-      body: { rating_keys: ratingKeys, after_item_id: afterItemId },
-    }),
-  )
 }
 
 export type Station = Schemas['StationOut']
@@ -127,24 +89,7 @@ export async function fetchLyrics(serverId: number, ratingKey: number): Promise<
 }
 
 /** Move an item to after another (null: to the start). */
-export function moveInQueue(serverId: number, queueId: number, itemId: number, afterItemId: number | null): Promise<Queue> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move', {
-      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
-      body: { after_item_id: afterItemId },
-    }),
-  )
-}
-
 /** Take an item out of the queue. */
-export function removeFromQueue(serverId: number, queueId: number, itemId: number): Promise<void> {
-  return unwrap(
-    api.DELETE('/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}', {
-      params: { path: { server_id: serverId, queue_id: queueId, item_id: itemId }, header: headers() },
-    }),
-  ).then(() => undefined)
-}
-
 export type MoarPick = Schemas['MoarOut']
 
 /** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */

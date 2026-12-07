@@ -418,62 +418,6 @@ class PlexServerClient:
     async def delete_playlist(self, key: int) -> None:
         await self._request(f"/playlists/{key}", method="DELETE")
 
-    # --- play queues (the player's; Plex keeps them, as it does for Plexamp) ----------
-
-    async def create_play_queue(
-        self, uri: str, *, shuffle: bool = False, start_key: int | None = None, player: str
-    ) -> dict[str, Any]:
-        """A new play queue from `uri` (songs, an album, a playlist, a station), with each
-        song's loudness ramps (for the fades), as Plexamp asks for one."""
-        params: dict[str, Any] = {
-            "type": "audio",
-            "uri": uri,
-            "shuffle": int(shuffle),
-            "repeat": 0,
-            "includeChapters": 0,
-            "includeLoudnessRamps": 1,
-        }
-        if start_key is not None:
-            params["key"] = f"/library/metadata/{start_key}"
-        resp = await self._request("/playQueues", params=params, method="POST", player=player)
-        return _container(resp)
-
-    async def play_queue(
-        self, queue_id: int, *, center: int | None = None, window: int = 30, player: str
-    ) -> dict[str, Any]:
-        """Part of a play queue: `window` songs either side of item `center` (or of the
-        selected one)."""
-        params: dict[str, Any] = {"window": window, "includeLoudnessRamps": 1}
-        if center is not None:
-            params["center"] = center
-        resp = await self._request(f"/playQueues/{queue_id}", params=params, player=player)
-        return _container(resp)
-
-    async def play_queue_add(
-        self, queue_id: int, uri: str, *, after: int | None = None, player: str
-    ) -> dict[str, Any]:
-        """Put `uri`'s songs into a play queue: after item `after`, or at the end."""
-        params: dict[str, Any] = {"uri": uri}
-        if after is not None:
-            params["after"] = after
-        resp = await self._request(
-            f"/playQueues/{queue_id}", params=params, method="PUT", player=player
-        )
-        return _container(resp)
-
-    async def play_queue_move(
-        self, queue_id: int, item_id: int, *, after: int | None, player: str
-    ) -> dict[str, Any]:
-        """Move an item after another (or, with `after` None, to the start)."""
-        params = {"after": after} if after is not None else {}
-        resp = await self._request(
-            f"/playQueues/{queue_id}/items/{item_id}/move",
-            params=params,
-            method="PUT",
-            player=player,
-        )
-        return _container(resp)
-
     async def hubs(self, section_key: str) -> list[dict[str, Any]]:
         """The library's home hubs (recently played, recently added, …), as Plexamp asks."""
         data = await self._get(f"/hubs/sections/{section_key}", params={"count": 12})
@@ -540,20 +484,6 @@ class PlexServerClient:
             return None
 
         return find(data.get("MediaContainer", {}))
-
-    async def play_queue_shuffle(self, queue_id: int, on: bool, *, player: str) -> dict[str, Any]:
-        """Shuffle what's after the playing song (or put the queue back in its order)."""
-        resp = await self._request(
-            f"/playQueues/{queue_id}/{'shuffle' if on else 'unshuffle'}",
-            method="PUT",
-            player=player,
-        )
-        return _container(resp)
-
-    async def play_queue_remove(self, queue_id: int, item_id: int, *, player: str) -> None:
-        await self._request(
-            f"/playQueues/{queue_id}/items/{item_id}", method="DELETE", player=player
-        )
 
     async def sonic_path(self, section_key: str, start: int, end: int) -> list[dict[str, Any]]:
         """The songs that lead sonically from one song to another (in order, the two ends

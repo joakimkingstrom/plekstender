@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+// (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
+vi.mock('../player/plexQueue', () => import('../test/queuesAsCalls'))
+
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
   item_id: 500 + i,

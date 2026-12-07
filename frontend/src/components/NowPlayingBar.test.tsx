@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { formatLabel } from '../player/format'
 
+// (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
+vi.mock('../player/plexQueue', () => import('../test/queuesAsCalls'))
+
 const item = {
   item_id: 500,
   rating_key: 300,
