@@ -16,8 +16,6 @@ from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
 
-PLAYER = "test-player-0001"
-
 
 @pytest.fixture(autouse=True)
 def _fresh() -> Iterator[None]:
@@ -74,10 +72,10 @@ async def test_open_streams_hold_no_connection(
             route.side_effect = lambda _request: httpx.Response(200, content=file())
 
     stranger = client_for(app)
-    mine = f"/api/servers/{sid}/player/tracks/300/stream"
+    mine = f"/api/servers/{sid}/mixes/try/300"
     shared = f"/api/s/{made.json()['token']}/tracks/0/stream"
     streams = [
-        *(asyncio.create_task(owner.get(mine, params={"player": PLAYER})) for _ in range(3)),
+        *(asyncio.create_task(owner.get(mine)) for _ in range(3)),
         # (Further into the track: not a new play, so nothing is written first.)
         *(
             asyncio.create_task(stranger.get(shared, headers={"Range": "bytes=5-"}))

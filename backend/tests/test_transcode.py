@@ -1,5 +1,5 @@
-"""Transcoding: tracks converted with ffmpeg (a lower quality, CD quality from hi-res, or a
-format the browser can't play), cached and served in ranges; and shared links' cap."""
+"""Transcoding for shared links: tracks converted with ffmpeg under the admin's cap (AAC at a
+bitrate, CD quality from hi-res), cached and served in ranges."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from sqlalchemy import update
@@ -19,8 +20,6 @@ from plekstender.player import transcode
 from plekstender.previews import ffmpeg_exe
 from tests.fakes import CSRF, FakePlex, client_for
 from tests.test_sync import owner_with_library
-
-PLAYER = "test-player-0001"
 
 
 def flac(tmp: Path, name: str, rate: int, bits: int, seconds: float = 3.0) -> bytes:
@@ -92,8 +91,8 @@ def test_targets_and_caps() -> None:
         "-f",
         "mp4",
     ]
-    assert "s16" in transcode.codec_args("cd48") and "aresample=48000" in " ".join(
-        transcode.codec_args("cd48")
+    assert "s16" in transcode.codec_args("cd44") and "aresample=44100" in " ".join(
+        transcode.codec_args("cd44")
     )
 
     def track(kbps: int) -> Track:  # (a 4-minute file at an average of `kbps`)
@@ -107,16 +106,43 @@ def test_targets_and_caps() -> None:
     assert transcode.capped(Track(file_size=None, duration_ms=None), "128") == "aac128"
 
 
+async def _link(owner: httpx.AsyncClient, sid: int, quality: str) -> str:
+    """A shared link to album 200 (its tracks 300 and 301) under a cap of `quality`."""
+    origins.add("https://music.example.org")
+    on = {"enabled": True, "expiry": "never", "bandwidth_mb": 2000, "quality": quality}
+    turned = await owner.put("/api/admin/sharing", json=on, headers=CSRF)
+    assert turned.status_code == 200, turned.text
+    made = await owner.post(
+        f"/api/servers/{sid}/shares",
+        json={"kind": "album", "rating_key": 200, "expiry": "never"},
+        headers=CSRF,
+    )
+    return f"/api/s/{made.json()['token']}/tracks"
+
+
+async def _big(*keys: int) -> None:
+    """Make tracks look far above any cap (so they're converted)."""
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            update(Track).where(Track.rating_key.in_(keys)).values(file_size=400_000_000)
+        )
+        await db.commit()
+
+
 @pytest.mark.db
 async def test_converted_streams(
     app: FastAPI, plex: FakePlex, files: dict[str, bytes], tmp_path: Path
 ) -> None:
+    """Converted for a shared link (the player plays from Plex, which converts for it):
+    made once, cached, and served in ranges."""
     plex.library.part_files = {300: files["cd"], 301: files["hires"]}
     owner, sid = await owner_with_library(app, plex)
-    base = f"/api/servers/{sid}/player/tracks"
+    await _big(300, 301)
+    base = await _link(owner, sid, "128")
+    stranger = client_for(app)
 
     # AAC at a bitrate: an MP4 file, in ranges.
-    aac = await owner.get(f"{base}/300/stream", params={"player": PLAYER, "t": "aac128"})
+    aac = await stranger.get(f"{base}/0/stream")
     assert aac.status_code == 200, aac.text
     assert aac.headers["content-type"] == "audio/mp4"
     assert aac.headers["accept-ranges"] == "bytes"
@@ -124,52 +150,38 @@ async def test_converted_streams(
     assert "aac" in describe(tmp_path, aac.content, ".m4a")
     size = len(aac.content)
     assert int(aac.headers["content-length"]) == size
-    part = await owner.get(
-        f"{base}/300/stream",
-        params={"player": PLAYER, "t": "aac128"},
-        headers={"Range": "bytes=100-199"},
-    )
+    part = await stranger.get(f"{base}/0/stream", headers={"Range": "bytes=100-199"})
     assert part.status_code == 206
     assert part.content == aac.content[100:200]
     assert part.headers["content-range"] == f"bytes 100-199/{size}"
-    tail = await owner.get(
-        f"{base}/300/stream",
-        params={"player": PLAYER, "t": "aac128"},
-        headers={"Range": "bytes=-10"},
-    )
+    tail = await stranger.get(f"{base}/0/stream", headers={"Range": "bytes=-10"})
     assert tail.content == aac.content[-10:]
-    past = await owner.get(
-        f"{base}/300/stream",
-        params={"player": PLAYER, "t": "aac128"},
-        headers={"Range": f"bytes={size}-"},
-    )
+    past = await stranger.get(f"{base}/0/stream", headers={"Range": f"bytes={size}-"})
     assert past.status_code == 416
 
     # Made once: the second time it's the cached file (Plex isn't asked again).
     cached = list((get_settings().data_dir / "transcodes").rglob("300-*-aac128.m4a"))
     assert len(cached) == 1
     plex.library.part_files = {}
-    again = await owner.get(f"{base}/300/stream", params={"player": PLAYER, "t": "aac128"})
+    again = await stranger.get(f"{base}/0/stream")
     assert again.status_code == 200 and again.content == aac.content
-    plex.library.part_files = {300: files["cd"], 301: files["hires"]}
 
-    # Hi-res to CD quality: FLAC, 16-bit at 44.1 kHz.
-    cd = await owner.get(f"{base}/301/stream", params={"player": PLAYER, "t": "cd44"})
+    # Something ffmpeg can't read: a clear failure, nothing cached.
+    plex.library.part_files = {300: b"not audio at all" * 100}
+    base = await _link(owner, sid, "192")
+    bad = await stranger.get(f"{base}/0/stream")
+    assert bad.status_code == 502
+    assert not list((get_settings().data_dir / "transcodes").rglob("300-*-aac192*"))
+
+    # Hi-res under a CD-quality cap: FLAC, 16-bit at 44.1 kHz.
+    plex.library.part_files = {300: files["cd"], 301: files["hires"]}
+    base = await _link(owner, sid, "cd")
+    cd = await stranger.get(f"{base}/1/stream")
     assert cd.status_code == 200, cd.text
     assert cd.headers["content-type"] == "audio/flac"
     audio = describe(tmp_path, cd.content, ".flac")
     assert "flac" in audio and "44100 Hz" in audio and "s16" in audio
     assert len(cd.content) < len(files["hires"])
-
-    # Something ffmpeg can't read: a clear failure, nothing cached.
-    plex.library.part_files = {302: b"not audio at all" * 100}
-    bad = await owner.get(f"{base}/302/stream", params={"player": PLAYER, "t": "aac192"})
-    assert bad.status_code == 502
-    assert not list((get_settings().data_dir / "transcodes").rglob("302-*"))
-
-    assert (
-        await owner.get(f"{base}/300/stream", params={"player": PLAYER, "t": "mp3"})
-    ).status_code == 422
 
 
 @pytest.mark.db

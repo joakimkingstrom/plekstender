@@ -3,10 +3,9 @@ import { moved } from '../reorder'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useArtPresets, useArtPreview, type ArtPreset } from '../api/playlistArt'
 import { usePlaylist, usePlaylistSongs } from '../api/playlists'
-import { keepMix, mixKeys, mixPicture, useMix, useMixSearch } from '../api/mixes'
+import { keepMix, mixKeys, mixPicture, mixTryUrl, useMix, useMixSearch } from '../api/mixes'
 import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client'
-import { streamUrl } from '../api/player'
 import { useSharing } from '../api/sharing'
 import { Artwork } from '../components/library'
 import { MixCase, MixNote, type MixSong } from '../components/mixtape/MixCase'
@@ -761,7 +760,7 @@ function Maker({
             picture={pictureUrl}
             by="You"
             lasts="until it’s revoked"
-            stream={(n) => streamUrl(serverId, picked[n].rating_key)}
+            stream={(n) => mixTryUrl(serverId, picked[n].rating_key)}
             top={
               <>
                 <span>As they’ll see it (nothing’s sent yet)</span>

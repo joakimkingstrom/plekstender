@@ -1,16 +1,11 @@
-"""Transcoding: a track at a lower quality, or in a format the browser plays.
+"""Transcoding for shared links: a track under the admin's cap (CD quality, or AAC at a
+bitrate), for the people a link is shared with, who can't reach the Plex server.
 
-The player asks for a target when the file as it is won't do: the person's quality is lower
-than the file's (on Wi-Fi or on mobile data), the file is hi-res and they chose CD quality, or
-the browser can't play its format at all (ALAC in Chrome and Firefox, DSD, WavPack, APE...).
-The whole track is converted once by ffmpeg, read straight from Plex as previews are (so
-the token never reaches a command line), and kept under DATA_DIR/transcodes: it's served
-from there in byte ranges like any file, so seeking and gapless playback work as they do for
-the file itself. Making one takes a second or two; the player asks for the next track's while
-this one plays.
-
-Shared links have a cap of their own (the admin's): there the server picks the target, from
-the file's average bitrate.
+The player doesn't come here: it plays straight from Plex, which converts for it. The whole
+track is converted once by ffmpeg, read straight from Plex as previews are (so the token never
+reaches a command line), and kept under DATA_DIR/transcodes: it's served from there in byte
+ranges like any file, so seeking works as it does for the file itself. The server picks the
+target from the file's average bitrate (`capped`).
 """
 
 from __future__ import annotations
@@ -30,12 +25,11 @@ from plekstender.previews import Command, PreviewError, _run_downloaded, _run_pi
 
 log = logging.getLogger(__name__)
 
-# What the player can ask for: lossless as it is (for a format the browser can't play), hi-res
-# for DSD (FLAC 24/88.2), CD quality (FLAC 16-bit at 44.1 or 48 kHz, by the file's family of
-# rates), or AAC at a bitrate.
-Target = Literal["flac", "hd88", "cd44", "cd48", "aac320", "aac256", "aac192", "aac128", "aac96"]
+# What a shared link's track can be sent as, under the admin's cap: CD quality (FLAC 16-bit at
+# 44.1 kHz) or AAC at a bitrate. (The player plays from Plex, which converts for it.)
+Target = Literal["cd44", "aac320", "aac256", "aac192", "aac128", "aac96"]
 TARGETS: tuple[Target, ...] = get_args(Target)
-# What a person or a shared link can choose: as the file is, CD quality, or a bitrate.
+# The cap an admin can choose for shared links: as the file is, CD quality, or a bitrate.
 Quality = Literal["original", "cd", "320", "256", "192", "128", "96"]
 
 TIMEOUT = 300  # (a 20-minute FLAC takes seconds; a slow Plex link is the worry)
@@ -71,14 +65,8 @@ def cached_path(settings: Settings, track: Track, target: Target) -> Path:
 
 def codec_args(target: Target) -> list[str]:
     """ffmpeg's output options for a target."""
-    if target == "flac":
-        return ["-c:a", "flac", "-f", "flac"]
-    if target == "hd88":
-        return ["-af", "aresample=88200", "-c:a", "flac", "-sample_fmt", "s32",
-                "-bits_per_raw_sample", "24", "-f", "flac"]  # fmt: skip
-    if target in ("cd44", "cd48"):
-        rate = 44100 if target == "cd44" else 48000
-        return ["-af", f"aresample={rate}:dither_method=triangular", "-c:a", "flac",
+    if target == "cd44":
+        return ["-af", "aresample=44100:dither_method=triangular", "-c:a", "flac",
                 "-sample_fmt", "s16", "-f", "flac"]  # fmt: skip
     kbps = target.removeprefix("aac")
     # (AAC goes up to 96 kHz, and music needs no more than 48: hi-res comes down to its family.)

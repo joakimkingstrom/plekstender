@@ -2307,26 +2307,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/stream": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Stream
-         * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
-         */
-        get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/player/stations": {
         parameters: {
             query?: never;
@@ -4262,6 +4242,28 @@ export interface paths {
         };
         /** Mix Picture File */
         get: operations["mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/mixes/try/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Try Track
+         * @description A track for a mix tape tried out before it's shared ("As they'll see it"): its file,
+         *     through Plekstender as the people it's shared with get it, in byte ranges. (The player
+         *     plays from Plex.)
+         */
+        get: operations["try_track_api_servers__server_id__mixes_try__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12917,18 +12919,18 @@ export interface components {
             moar_mode: "artist" | "alike";
             /**
              * Quality
-             * @description How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC 16-bit), or AAC at a bitrate. Higher files are converted.
+             * @description How Plex sends tracks, on Wi-Fi or a wire: as the file is, or converted to MP3 at a bitrate (files above it, and any the browser can't play).
              * @default original
              * @enum {string}
              */
-            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            quality: "original" | "320" | "256" | "192" | "128" | "96";
             /**
              * Quality Mobile
              * @description The same on mobile data (where the browser says so: Chrome on Android; elsewhere `quality` is used).
              * @default original
              * @enum {string}
              */
-            quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            quality_mobile: "original" | "320" | "256" | "192" | "128" | "96";
             /**
              * Loudness
              * @description Loudness levelling: each track played at the same loudness (Plex's analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
@@ -13357,7 +13359,8 @@ export interface components {
          * PlexDirectOut
          * @description What a player needs to play straight from Plex: the Plex server's addresses (on its own
          *     network first; not Plex's relay), and a short-lived token for that server only. The player
-         *     tries them, and plays through Plekstender when none answers (or the token's missing).
+         *     tries them all and plays from the first that answers; when none does (or the token's
+         *     missing), nothing plays: the music never comes through Plekstender.
          */
         PlexDirectOut: {
             /** Connections */
@@ -21363,40 +21366,6 @@ export interface operations {
             };
         };
     };
-    stream_api_servers__server_id__player_tracks__rating_key__stream_get: {
-        parameters: {
-            query: {
-                player: string;
-                /** @description Converted to this first (the player's quality, or a format the browser can't play); the file as it is without. */
-                t?: ("flac" | "hd88" | "cd44" | "cd48" | "aac320" | "aac256" | "aac192" | "aac128" | "aac96") | null;
-            };
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     stations_api_servers__server_id__player_stations_get: {
         parameters: {
             query?: never;
@@ -24832,6 +24801,36 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_track_api_servers__server_id__mixes_try__rating_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

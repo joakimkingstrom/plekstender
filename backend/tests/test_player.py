@@ -40,31 +40,33 @@ def test_ramps_and_order_checks() -> None:
     assert not _in_order([1, 2], [3])
 
 
-async def test_stream_with_ranges(app: FastAPI, plex: FakePlex) -> None:
+async def test_a_mix_tape_tried_out_with_ranges(app: FastAPI, plex: FakePlex) -> None:
+    """A mix tape tried out before it's shared plays through Plekstender, as its listeners
+    get it (the player itself plays from Plex: there's no stream of its own)."""
     data = bytes(range(256)) * 40
     plex.library.part_files = {300: data}
     owner, sid = await owner_with_library(app, plex)
-    url = f"/api/servers/{sid}/player/tracks/300/stream"
+    url = f"/api/servers/{sid}/mixes/try/300"
+    gone = await owner.get(f"/api/servers/{sid}/player/tracks/300/stream?player={PLAYER}")
+    assert gone.status_code in (404, 405)
 
-    whole = await owner.get(url, params={"player": PLAYER})
+    whole = await owner.get(url)
     assert whole.status_code == 200, whole.text
     assert whole.content == data
     assert whole.headers["content-type"] == "audio/flac"
     assert whole.headers["accept-ranges"] == "bytes"
     assert "srv-owner" not in whole.text  # the token stays on the server
 
-    part = await owner.get(url, params={"player": PLAYER}, headers={"Range": "bytes=1000-1099"})
+    part = await owner.get(url, headers={"Range": "bytes=1000-1099"})
     assert part.status_code == 206
     assert part.content == data[1000:1100]
     assert part.headers["content-range"] == f"bytes 1000-1099/{len(data)}"
 
-    assert (await owner.get(url)).status_code == 422  # which player?
-    assert (await owner.get(url, params={"player": "x"})).status_code == 422
-    bad = await owner.get(url, params={"player": PLAYER}, headers={"Range": "lines=1-2"})
+    bad = await owner.get(url, headers={"Range": "lines=1-2"})
     assert bad.status_code == 416
-    past = await owner.get(url, params={"player": PLAYER}, headers={"Range": "bytes=99999-"})
+    past = await owner.get(url, headers={"Range": "bytes=99999-"})
     assert past.status_code == 416
-    missing = await owner.get(f"/api/servers/{sid}/player/tracks/999/stream?player={PLAYER}")
+    missing = await owner.get(f"/api/servers/{sid}/mixes/try/999")
     assert missing.status_code == 404
 
 
@@ -74,10 +76,10 @@ async def test_stream_only_what_the_user_can_see(app: FastAPI, plex: FakePlex) -
     friend, _ = await sign_in(app, plex, "friend-token")
     sid = await connect(friend)
     await run_queued_syncs()
-    base = f"/api/servers/{sid}/player/tracks"
-    assert (await friend.get(f"{base}/304/stream", params={"player": PLAYER})).status_code == 200
+    base = f"/api/servers/{sid}/mixes/try"
+    assert (await friend.get(f"{base}/304")).status_code == 200
     # Hidden from this user in Plex: not streamed to them either.
-    assert (await friend.get(f"{base}/305/stream", params={"player": PLAYER})).status_code == 404
+    assert (await friend.get(f"{base}/305")).status_code == 404
 
 
 async def test_queues(app: FastAPI, plex: FakePlex) -> None:
@@ -384,15 +386,11 @@ async def test_stream_tries_a_fresh_connection(app: FastAPI, plex: FakePlex) -> 
     for r in plex.router.routes:
         if r.pattern and "library/parts" in str(r.pattern):
             r.side_effect = flaky
-    resp = await owner.get(
-        f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
-    )
+    resp = await owner.get(f"/api/servers/{sid}/mixes/try/300")
     assert resp.status_code == 200 and resp.content == data
     # Twice in a row: it gives up and says so.
     fails["left"] = 2
-    again = await owner.get(
-        f"/api/servers/{sid}/player/tracks/300/stream", params={"player": PLAYER}
-    )
+    again = await owner.get(f"/api/servers/{sid}/mixes/try/300")
     assert again.status_code == 502
 
 

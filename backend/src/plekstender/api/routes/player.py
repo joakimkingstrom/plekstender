@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,7 +29,6 @@ from plekstender.api.deps import (
     HttpDep,
     PlexTvDep,
     SettingsDep,
-    StreamHttpDep,
     UserDep,
 )
 from plekstender.api.routes.library.base import IMAGE_PATH
@@ -63,7 +62,6 @@ from plekstender.api.schemas import (
 )
 from plekstender.config import Settings
 from plekstender.cover_songs import settled
-from plekstender.db import release
 from plekstender.db.models import (
     Album,
     AlbumColour,
@@ -253,35 +251,7 @@ async def direct(
     return PlexDirectOut(connections=found, token=token)
 
 
-# --- the stream -------------------------------------------------------------------------
-
-
-@router.get("/tracks/{rating_key}/stream", response_class=StreamingResponse)
-async def stream(
-    server_id: int,
-    rating_key: int,
-    request: Request,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: StreamHttpDep,
-    cipher: CipherDep,
-    player: Annotated[str, Query(pattern=PLAYER_ID)],
-    t: Annotated[
-        transcode.Target | None,
-        Query(
-            description="Converted to this first (the player's quality, or a format the "
-            "browser can't play); the file as it is without."
-        ),
-    ] = None,
-) -> StreamingResponse:
-    """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    track = await visible_track(db, user, us, rating_key)
-    await release(db)  # (converting, and Plex answering, can take a while)
-    if t is not None:
-        return await stream_converted(settings, client, track, t, request.headers.get("range"))
-    return await stream_file(client, track, request.headers.get("range"), player)
+# --- streams (shared links, AirPlay, a mix tape tried out; the player plays from Plex) --------
 
 
 async def stream_converted(
