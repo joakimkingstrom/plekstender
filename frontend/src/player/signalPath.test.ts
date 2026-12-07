@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { grade, GRADE_PILL, signalPath, summary } from './signalPath'
+import { grade, GRADE_PILL, heardLabel, signalPath, summary } from './signalPath'
 
 const flac = {
   item_id: 1,
@@ -94,4 +94,18 @@ it('says when the equaliser is on', () => {
   expect(summary(flac, out, null, true, -7.6, true)).toBe('Lossless all the way, levelled to the same loudness as the rest, and equalised')
   expect(summary(flac, { ...out, sampleRate: 48000 }, null, true, null, true)).toBe('Lossless, but not bit-perfect (resampled)')
   expect(signalPath(flac, out)[2].text).not.toContain('equalised')
+})
+
+it('labels the pill with what reaches the output, not what the file is', () => {
+  expect(heardLabel(flac, out)).toBe('FLAC 16/44.1')
+  // Resampled to the output's rate
+  expect(heardLabel(flac, { ...out, sampleRate: 48000 })).toBe('FLAC 16/48')
+  // Plex's MP3 of it
+  expect(heardLabel(flac, { ...out, sampleRate: 48000 }, 192)).toBe('MP3 192')
+  // A lossy file stays as it is, whatever the rate
+  const mp3 = { ...flac, codec: 'mp3', bitrate: 320, bit_depth: null }
+  expect(heardLabel(mp3, { ...out, sampleRate: 48000 })).toBe('MP3 320')
+  // No output rate known: the file's
+  expect(heardLabel({ ...flac, sampling_rate: 96000, bit_depth: 24 }, { ...out, sampleRate: null })).toBe('FLAC 24/96')
+  expect(heardLabel({ ...flac, codec: null }, out)).toBeNull()
 })

@@ -1,4 +1,5 @@
 import type { QueueItem } from '../api/player'
+import { formatLabel } from './format'
 import { describeTarget, type Target } from './quality'
 
 /**
@@ -54,6 +55,17 @@ export const GRADE_PILL: Record<Grade, string> = {
   improved: 'border-grade-improved/50 bg-grade-improved/15',
   good: 'border-grade-good/50 bg-grade-good/15',
   fair: 'border-grade-fair/50 bg-grade-fair/15',
+}
+
+/** The format pill's words: what reaches the output, not what the file is. Plex's MP3 of a
+ * file ("MP3 192"), or a lossless file at the rate it's played at ("FLAC 16/48", resampled to
+ * the output's). Null: the format isn't known. */
+export function heardLabel(item: QueueItem, out: Output, target: Target | null = null): string | null {
+  if (!formatLabel(item)) return null
+  if (target) return `MP3 ${target}`
+  const sent = rateSent(item, target)
+  const resampled = isLossless(item) && out.sampleRate && sent && out.sampleRate !== sent
+  return formatLabel(resampled ? { ...item, sampling_rate: out.sampleRate } : item)
 }
 
 const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`
