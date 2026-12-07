@@ -9,7 +9,6 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from plekstender.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
-from plekstender.player.transcode import Quality
 
 
 class GameSettings(BaseModel):
@@ -130,6 +129,10 @@ class BackgroundCover(BaseModel):
     artist_rating_key: int | None = None
 
 
+PlayQuality = Literal["original", "320", "256", "192", "128", "96"]
+"""What the player has Plex send: the file as it is, or Plex's MP3 at a bitrate."""
+
+
 class PlayerSettings(BaseModel):
     """The player's settings (Settings → Player), per account."""
 
@@ -219,12 +222,12 @@ class PlayerSettings(BaseModel):
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",
     )
-    quality: Quality = Field(
+    quality: PlayQuality = Field(
         default="original",
-        description="How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC "
-        "16-bit), or AAC at a bitrate. Higher files are converted.",
+        description="How Plex sends tracks, on Wi-Fi or a wire: as the file is, or converted to "
+        "MP3 at a bitrate (files above it, and any the browser can't play).",
     )
-    quality_mobile: Quality = Field(
+    quality_mobile: PlayQuality = Field(
         default="original",
         description="The same on mobile data (where the browser says so: Chrome on Android; "
         "elsewhere `quality` is used).",
@@ -260,6 +263,22 @@ class PlayerSettings(BaseModel):
         description="MOAR! by the artist: 0 the deep cuts … 1 the favourites (popularity and "
         "your ratings together).",
     )
+    bridge_min: int = Field(
+        default=0,
+        ge=0,
+        le=7,
+        description="The bridge DJ: the fewest tracks it puts between two of yours that don't "
+        "sound alike (for those only a little apart). Two that sound close get none.",
+    )
+    bridge_max: int = Field(
+        default=5, ge=1, le=7, description="The bridge DJ: the most (for those far apart)."
+    )
+
+    @model_validator(mode="after")
+    def _bridge_range(self) -> PlayerSettings:
+        if self.bridge_min > self.bridge_max:
+            raise ValueError("The bridge's fewest tracks can't be more than its most")
+        return self
 
 
 SidebarSectionId = Literal["sessions", "pinned", "recent", "radios", "playlists"]

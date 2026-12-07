@@ -3,6 +3,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+// (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
+vi.mock('../player/plexQueue', () => import('../test/queuesAsCalls'))
+
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } })
 const track = (i: number, title: string) => ({
   rating_key: 300 + i,

@@ -7,7 +7,7 @@ import json
 import re
 import time
 from collections import Counter
-from typing import Any, ClassVar
+from typing import Any
 
 import httpx
 import respx
@@ -616,8 +616,8 @@ class FakePlex:
         self.next_pin = 100
         self.approved: dict[int, str] = {}
         self.library = FakeLibrary()
-        self.queues = FakePlayQueues(self.library)
-        self.queues.mount(router)
+        self.hubs = FakeHubs(self.library)
+        self.hubs.mount(router)
         router.post(f"{PLEX_TV}/api/v2/pins").mock(side_effect=self._create_pin)
         router.get(url__regex=rf"{PLEX_TV}/api/v2/pins/\d+").mock(side_effect=self._check_pin)
         router.get(f"{PLEX_TV}/api/v2/user").mock(side_effect=self._user)
@@ -628,6 +628,7 @@ class FakePlex:
             )
         )
         router.get(f"{SERVER_URI}/library/sections").mock(side_effect=self._sections)
+        router.get(f"{SERVER_URI}/security/token").mock(side_effect=self._delegation)
         router.get(f"{SERVER_URI}/library/sections/{SECTION}/collections").mock(
             side_effect=self.library.collections_list
         )
@@ -685,6 +686,12 @@ class FakePlex:
         account = ACCOUNTS.get(request.headers.get("X-Plex-Token", ""))
         return httpx.Response(200, json=account) if account else httpx.Response(401)
 
+    def _delegation(self, request: httpx.Request) -> httpx.Response:
+        token = request.headers.get("X-Plex-Token")
+        if token not in SERVER_TOKENS or request.url.params.get("type") != "delegation":
+            return httpx.Response(401)
+        return httpx.Response(200, json={"MediaContainer": {"token": f"transient-{token}"}})
+
     def _resources(self, request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=RESOURCES[request.headers["X-Plex-Token"]])
 
@@ -704,110 +711,17 @@ class FakePlex:
         )
 
 
-class FakePlayQueues:
-    """Plex's play queues: made from songs, an album, a playlist or a station; read in windows;
-    songs put in (after an item, or at the end), moved and taken out; and the player's
-    timelines. `misplace` makes the next adds land in the wrong place, as Plexamp's DJ's
-    sometimes do (counted down, one per add)."""
-
-    RAMPS: ClassVar[dict[str, Any]] = {
-        "streamType": 2,
-        "codec": "flac",
-        "samplingRate": 44100,
-        "bitDepth": 16,
-        "loudness": -9.5,
-        "gain": -3.1,
-        "peak": 0.98,
-        "albumGain": -4.2,
-        "albumPeak": 0.99,
-        "startRamp": "-51.00 0.00;-9.76 0.40;3.05 8.50;",
-        "endRamp": "-51.00 0.15;-20.50 4.55;6.35 10.55;",
-    }
+class FakeHubs:
+    """The library's hubs (recently played, Plex's mixes, its stations), as Plex sends them.
+    (Play queues are the player's, straight with Plex: faked in the frontend's tests.)"""
 
     def __init__(self, library: FakeLibrary) -> None:
         self.library = library
-        self.queues: dict[int, dict[str, Any]] = {}
-        self.next_queue = 6000
-        self.next_item = 390_000
-        self.misplace = 0
-        self.stale_last_added = False
-        self.timelines: list[dict[str, str]] = []
         self.players: set[str] = set()
-        self.calls: list[str] = []
 
     def mount(self, router: respx.MockRouter) -> None:
         base = re.escape(SERVER_URI)
-        router.post(f"{SERVER_URI}/playQueues").mock(side_effect=self.create)
-        router.route(url__regex=rf"{base}/playQueues/\d+/items/\d+/move").mock(
-            side_effect=self.move
-        )
-        router.put(url__regex=rf"{base}/playQueues/\d+/(un)?shuffle$").mock(
-            side_effect=self.shuffle
-        )
-        router.delete(url__regex=rf"{base}/playQueues/\d+/items/\d+$").mock(side_effect=self.remove)
-        router.route(url__regex=rf"{base}/playQueues/\d+(\?|$)").mock(side_effect=self.queue)
-        router.get(f"{SERVER_URI}/:/timeline").mock(side_effect=self.timeline)
         router.get(url__regex=rf"{base}/hubs/sections/\d+(\?|$)").mock(side_effect=self.hubs)
-
-    def _keys(self, token: str, uri: str) -> list[int]:
-        path = uri.split(LIBRARY_PREFIX, 1)[1].split("?", 1)[0]
-        visible = {int(i["ratingKey"]): i for i in self.library._visible(token)}
-        tracks = sorted(
-            (i for i in visible.values() if i["type"] == "track"),
-            key=lambda t: (int(t["parentRatingKey"]), t["index"]),
-        )
-        if m := re.match(r"/library/metadata/([\d,]+)$", path):
-            keys = [int(k) for k in m[1].split(",")]
-            out: list[int] = []
-            for k in keys:
-                item = visible.get(k)
-                if item is None:
-                    continue
-                if item["type"] == "track":
-                    out.append(k)
-                else:  # an album or an artist: its songs
-                    field = "parentRatingKey" if item["type"] == "album" else "grandparentRatingKey"
-                    out += [int(t["ratingKey"]) for t in tracks if int(t[field]) == k]
-            return out
-        if "/stations/" in path or "/station/" in path:
-            return [int(t["ratingKey"]) for t in tracks]
-        if m := re.match(r"/library/collections/(\d+)/children$", path):
-            albums = self.library.collections.get(int(m[1]), {}).get("children", [])
-            return [
-                int(t["ratingKey"])
-                for a in albums
-                for t in tracks
-                if int(t["parentRatingKey"]) == a
-            ]
-        return []
-
-    def _item(self, key: int) -> dict[str, Any]:
-        self.next_item += 1
-        return {"id": self.next_item, "key": key}
-
-    def _container(self, q: dict[str, Any], center: int | None, window: int) -> dict[str, Any]:
-        items = q["items"]
-        ids = [i["id"] for i in items]
-        at = ids.index(center) if center in ids else ids.index(q["selected"])
-        shown = items[max(0, at - window) : at + window + 1]
-        meta = []
-        for i in shown:
-            track = copy.deepcopy(self.library.items[i["key"]])
-            part = track["Media"][0]["Part"][0]
-            part["Stream"] = [dict(self.RAMPS)]
-            meta.append({**track, "playQueueItemID": i["id"]})
-        return {
-            "MediaContainer": {
-                "playQueueID": q["id"],
-                "playQueueVersion": q["version"],
-                "playQueueSelectedItemID": q["selected"],
-                "playQueueTotalCount": len(items),
-                "playQueueShuffled": q["shuffled"],
-                # (A station's queue: Plex doesn't say which item it added.)
-                **({} if q.get("station") else {"playQueueLastAddedItemID": q.get("last_added")}),
-                "Metadata": meta,
-            }
-        }
 
     def _check(self, request: httpx.Request) -> str | None:
         token = str(request.headers.get("X-Plex-Token", ""))
@@ -815,129 +729,6 @@ class FakePlayQueues:
             return None
         self.players.add(request.headers.get("X-Plex-Client-Identifier", ""))
         return token
-
-    def create(self, request: httpx.Request) -> httpx.Response:
-        token = self._check(request)
-        if token is None:
-            return httpx.Response(401)
-        params = request.url.params
-        assert params.get("includeLoudnessRamps") == "1"
-        keys = self._keys(token, params["uri"])
-        if not keys:
-            return httpx.Response(400)
-        if params.get("shuffle") == "1":
-            keys = keys[::-1]  # (a "shuffle" a test can predict)
-        self.next_queue += 1
-        items = [self._item(k) for k in keys]
-        start = params.get("key")
-        selected = next(
-            (i["id"] for i in items if start and f"/library/metadata/{i['key']}" == start),
-            items[0]["id"],
-        )
-        q = {
-            "id": self.next_queue,
-            "version": 1,
-            "items": items,
-            "selected": selected,
-            "shuffled": params.get("shuffle") == "1",
-            "token": token,
-            "uri": params["uri"],
-        }
-        self.queues[q["id"]] = q
-        return httpx.Response(200, json=self._container(q, None, 30))
-
-    def _queue_of(self, request: httpx.Request, token: str) -> dict[str, Any] | None:
-        qid = int(request.url.path.split("/")[2])
-        q = self.queues.get(qid)
-        return q if q and q["token"] == token else None
-
-    def queue(self, request: httpx.Request) -> httpx.Response:
-        token = self._check(request)
-        if token is None:
-            return httpx.Response(401)
-        q = self._queue_of(request, token)
-        if q is None:
-            return httpx.Response(404)
-        params = request.url.params
-        if request.method == "GET":
-            center = int(params["center"]) if "center" in params else None
-            return httpx.Response(200, json=self._container(q, center, int(params["window"])))
-        assert request.method == "PUT"
-        self.calls.append("add")
-        ids = [i["id"] for i in q["items"]]
-        after = int(params["after"]) if "after" in params else None
-        if after is None:
-            # (As Plex does: without `after`, after the selected song and what was added
-            # after it before, not at the very end.)
-            at = ids.index(q["selected"]) + 1
-            while at < len(ids) and ids[at] in q.setdefault("added", set()):
-                at += 1
-            place = at
-        else:
-            place = ids.index(after) + 1 if after in ids else len(ids)
-        if self.misplace:  # (lands a place too far on, as a scrambled DJ insert does)
-            self.misplace -= 1
-            place = min(place + 1, len(ids))
-        for key in self._keys(token, params["uri"]):
-            item = self._item(key)
-            q["items"].insert(place, item)
-            place += 1
-            # (Plex sometimes names an older item as the one it added.)
-            q["last_added"] = q["items"][0]["id"] if self.stale_last_added else item["id"]
-            q.setdefault("added", set()).add(item["id"])
-        q["version"] += 1
-        return httpx.Response(200, json=self._container(q, q["last_added"], 5))
-
-    def move(self, request: httpx.Request) -> httpx.Response:
-        token = self._check(request)
-        if token is None:
-            return httpx.Response(401)
-        q = self._queue_of(request, token)
-        if q is None:
-            return httpx.Response(404)
-        self.calls.append("move")
-        item_id = int(request.url.path.split("/")[4])
-        item = next(i for i in q["items"] if i["id"] == item_id)
-        q["items"].remove(item)
-        after = request.url.params.get("after")
-        ids = [i["id"] for i in q["items"]]
-        q["items"].insert(ids.index(int(after)) + 1 if after else 0, item)
-        q["version"] += 1
-        return httpx.Response(200, json=self._container(q, item_id, 5))
-
-    def shuffle(self, request: httpx.Request) -> httpx.Response:
-        """What's after the selected song, reversed (a "shuffle" a test can predict), or
-        back in the order it was made in."""
-        token = self._check(request)
-        if token is None:
-            return httpx.Response(401)
-        q = self._queue_of(request, token)
-        if q is None:
-            return httpx.Response(404)
-        items = q["items"]
-        at = [i["id"] for i in items].index(q["selected"]) + 1
-        if request.url.path.endswith("/unshuffle"):
-            items[at:] = sorted(items[at:], key=lambda i: i["id"])
-            q["shuffled"] = False
-        else:
-            items[at:] = items[at:][::-1]
-            q["shuffled"] = True
-        q["version"] += 1
-        return httpx.Response(200, json=self._container(q, q["selected"], 30))
-
-    def remove(self, request: httpx.Request) -> httpx.Response:
-        token = self._check(request)
-        if token is None:
-            return httpx.Response(401)
-        q = self._queue_of(request, token)
-        if q is None:
-            return httpx.Response(404)
-        item_id = int(request.url.path.split("/")[4])
-        q["items"] = [i for i in q["items"] if i["id"] != item_id]
-        if q["selected"] == item_id and q["items"]:
-            q["selected"] = q["items"][0]["id"]
-        q["version"] += 1
-        return httpx.Response(200, json=self._container(q, None, 5))
 
     def hubs(self, request: httpx.Request) -> httpx.Response:
         """The library's hubs: with includeStations, the station hub too."""
@@ -1010,16 +801,6 @@ class FakePlayQueues:
                 },
             )
         return httpx.Response(200, json={"MediaContainer": {"Hub": hubs}})
-
-    def timeline(self, request: httpx.Request) -> httpx.Response:
-        if self._check(request) is None:
-            return httpx.Response(401)
-        self.timelines.append(dict(request.url.params))
-        return httpx.Response(200)
-
-    def order(self, queue_id: int) -> list[int]:
-        """The queue's songs (rating keys), in order."""
-        return [i["key"] for i in self.queues[queue_id]["items"]]
 
 
 LIBRARY_PREFIX = "server://home-machine/com.plexapp.plugins.library"

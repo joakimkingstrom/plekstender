@@ -6,15 +6,19 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from fastapi.responses import Response as RawResponse
+from fastapi.responses import StreamingResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import undefer
 
-from plekstender.api.deps import DbDep, UserDep
-from plekstender.api.routes.servers import get_user_server
+from plekstender.api.deps import CipherDep, DbDep, SettingsDep, StreamHttpDep, UserDep
+from plekstender.api.routes.player import stream_file
+from plekstender.api.routes.previews import visible_track
+from plekstender.api.routes.servers import get_user_server, server_client
 from plekstender.api.routes.sharing import mix_picture, mix_songs
 from plekstender.api.schemas import MixDetail, MixIn, MixLook, MixOut, MixSongOut, SeedTrack
+from plekstender.db import release
 from plekstender.db.models import Album, Artist, Mix, Playlist, Track, UserServer
 from plekstender.library.queries import visible
 from plekstender.playlists import builder
@@ -194,3 +198,24 @@ async def mix_picture_file(server_id: int, mix_id: int, db: DbDep, user: UserDep
     return RawResponse(
         mix.picture, media_type="image/jpeg", headers={"Cache-Control": "private, no-cache"}
     )
+
+
+@router.get("/try/{rating_key}", response_class=StreamingResponse)
+async def try_track(
+    server_id: int,
+    rating_key: int,
+    request: Request,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: StreamHttpDep,
+    cipher: CipherDep,
+) -> StreamingResponse:
+    """A track for a mix tape tried out before it's shared ("As they'll see it"): its file,
+    through Plekstender as the people it's shared with get it, in byte ranges. (The player
+    plays from Plex.)"""
+    us = await get_user_server(db, user, server_id)
+    track = await visible_track(db, user, us, rating_key)
+    await release(db)  # (Plex answering can take a while)
+    client = server_client(us, cipher, settings, http)
+    return await stream_file(client, track, request.headers.get("range"), None)

@@ -7,7 +7,7 @@ import { UpdateBanner } from './UpdateBanner'
 import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
-import { goBack, setFades, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
+import { goBack, setFades, setHistory, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
@@ -207,6 +207,8 @@ export function Layout() {
     () => setLevelling({ on: loudness, preamp: preamp_db, limiter, dsd: dsd_gain_db, headroom: headroom_db, downmix }),
     [loudness, preamp_db, limiter, dsd_gain_db, headroom_db, downmix],
   )
+  // Plays recorded in Plex, or (history off) not.
+  useEffect(() => setHistory(playerSettings.history), [playerSettings.history])
   // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
   useEffect(
     () => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }),

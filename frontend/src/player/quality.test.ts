@@ -12,22 +12,18 @@ const dsd = item({ codec: 'dsd_lsbf_planar', sampling_rate: 2822400 })
 it('leaves a file as it is when it already fits', () => {
   expect(targetFor(cdFlac, true, 'original')).toBeNull()
   expect(targetFor(hires, true, 'original')).toBeNull()
-  expect(targetFor(cdFlac, true, 'cd')).toBeNull()
-  expect(targetFor(mp3, true, 'cd')).toBeNull()
   expect(targetFor(mp3, true, '320')).toBeNull()
 })
 
-it('converts what is above the quality chosen', () => {
-  expect(targetFor(hires, true, 'cd')).toBe('cd48')
-  expect(targetFor(hires88, true, 'cd')).toBe('cd44')
-  expect(targetFor(cdFlac, true, '256')).toBe('aac256')
-  expect(targetFor(mp3, true, '128')).toBe('aac128')
+it('has Plex convert what is above the quality chosen, to MP3', () => {
+  expect(targetFor(hires, true, '320')).toBe(320)
+  expect(targetFor(hires88, true, '192')).toBe(192)
+  expect(targetFor(cdFlac, true, '256')).toBe(256)
+  expect(targetFor(mp3, true, '128')).toBe(128)
 })
 
-it('converts what the browser can’t play, losslessly where it can', () => {
-  expect(targetFor(item({ codec: 'alac', bit_depth: 16, sampling_rate: 44100 }), false, 'original')).toBe('flac')
-  expect(targetFor(dsd, false, 'original')).toBe('hd88')
-  expect(targetFor(dsd, false, 'cd')).toBe('cd44')
-  expect(targetFor(item({ codec: 'wmav2', bitrate: 192 }), false, 'original')).toBe('aac320')
-  expect(targetFor(item({ codec: 'wmav2', bitrate: 192 }), false, '192')).toBe('aac192')
+it('has Plex convert what the browser can’t play: MP3 at 320, or the quality chosen', () => {
+  expect(targetFor(item({ codec: 'alac', bit_depth: 16, sampling_rate: 44100 }), false, 'original')).toBe(320)
+  expect(targetFor(dsd, false, 'original')).toBe(320)
+  expect(targetFor(item({ codec: 'wmav2', bitrate: 192 }), false, '192')).toBe(192)
 })

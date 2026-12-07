@@ -87,7 +87,7 @@ async def test_public_links(app: FastAPI, plex: FakePlex) -> None:
     assert [(x["title"], x["plays"]) for x in listed] == [("OK Computer", 2)]
 
     # Nothing else works without logging in.
-    assert (await stranger.get(f"/api/servers/{sid}/player/tracks/300/stream")).status_code == 401
+    assert (await stranger.get(f"/api/servers/{sid}/mixes/try/300")).status_code == 401
     assert (await stranger.get("/api/shares")).status_code == 401
     assert (await stranger.get("/api/s/not-a-token")).status_code == 404
 

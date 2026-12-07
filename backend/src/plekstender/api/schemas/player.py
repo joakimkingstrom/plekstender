@@ -18,53 +18,27 @@ class PreviewOut(BaseModel):
     quiet_intro: bool = Field(description="Silent or near-silent for 8 seconds or more.")
 
 
-class QueueItemOut(BaseModel):
-    """A song in a play queue, with what the player needs for fades and level matching."""
+class QueueAlbumExtra(BaseModel):
+    """What Plekstender knows of an album in a play queue, beyond what Plex gives."""
 
-    item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
     rating_key: int
     colour: str | None = Field(
-        default=None, description="Its album cover's main colour (#rrggbb), when worked out."
+        default=None, description="Its cover's main colour (#rrggbb), when worked out."
     )
-    cover_of: CoverOf | None = Field(
-        default=None, description="A cover (Cover songs): whose song it is."
-    )
-    title: str
-    artist: str | None
-    album: str | None
-    year: int | None = Field(default=None, description="Its album's year.")
-    album_rating_key: int | None
-    artist_rating_key: int | None
-    duration_ms: int | None
-    thumb: str | None
-    user_rating: float | None = Field(default=None, description="0-10, as Plex has it.")
-    codec: str | None
-    container: str | None
-    bitrate: int | None = Field(description="kbps.")
-    sampling_rate: int | None
-    bit_depth: int | None
-    loudness: float | None = Field(description="Integrated loudness, LUFS.")
-    gain: float | None = Field(description="The gain to the reference level, dB.")
-    peak: float | None
-    album_gain: float | None = Field(
-        default=None, description="Its album's gain to the reference level, dB (Plex's)."
-    )
-    album_peak: float | None = Field(default=None, description="Its album's peak (Plex's).")
-    start_ramp: list[list[float]] = Field(
-        description="The intro's level rising: (dB, seconds from the start) pairs."
-    )
-    end_ramp: list[list[float]] = Field(
-        description="The ending's level falling: (dB, seconds back from the end) pairs."
-    )
+    year: int | None = None
 
 
-class QueueOut(BaseModel):
-    queue_id: int
-    version: int
-    selected_item_id: int | None
-    total: int
-    shuffled: bool
-    items: list[QueueItemOut] = Field(description="Part of the queue, in order.")
+class QueueTrackExtra(BaseModel):
+    rating_key: int
+    cover_of: CoverOf = Field(description="A cover (Cover songs): whose song it is.")
+
+
+class QueueExtrasOut(BaseModel):
+    """What Plekstender adds to the tracks of a play queue the player keeps straight in Plex:
+    their albums' colours and years, and whose song each cover is. Only what it knows."""
+
+    albums: list[QueueAlbumExtra]
+    covers: list[QueueTrackExtra]
 
 
 PLAYER_ID = r"^[A-Za-z0-9-]{8,64}$"
@@ -119,13 +93,6 @@ class LyricLineOut(BaseModel):
     words: list[LyricWordOut] = Field(description="Each word's time, when the file has them.")
 
 
-class LevelsOut(BaseModel):
-    """A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-    its end; empty when Plex hasn't analysed it."""
-
-    levels: list[float]
-
-
 class LyricsOut(BaseModel):
     """A song's lyrics: timed by the word, by the line, plain, or none."""
 
@@ -169,17 +136,6 @@ class QueueCreate(BaseModel):
     start_rating_key: int | None = Field(default=None, description="Start at this song.")
 
 
-class QueueAdd(BaseModel):
-    """Songs to put into the queue, kept in this order: after an item, or at the end."""
-
-    rating_keys: list[int] = Field(min_length=1, max_length=100)
-    after_item_id: int | None = Field(default=None, description="None: at the end.")
-
-
-class QueueShuffle(BaseModel):
-    shuffle: bool
-
-
 class SessionSong(BaseModel):
     rating_key: int
     title: str = Field(max_length=500)
@@ -217,22 +173,6 @@ class SavedSessionOut(SavedSessionIn):
     id: int
     created_at: dt.datetime
     expires_at: dt.datetime
-
-
-class QueueMove(BaseModel):
-    after_item_id: int | None = Field(description="None: to the start.")
-
-
-class TimelineIn(BaseModel):
-    """What the player is doing, for Plex (Now Playing, and counting the play)."""
-
-    queue_id: int
-    item_id: int
-    rating_key: int
-    queue_version: int = 1
-    state: Literal["buffering", "playing", "paused", "stopped"]
-    time_ms: int = Field(ge=0)
-    duration_ms: int = Field(ge=0)
 
 
 GameMode = Literal["track", "album", "artist"]
@@ -397,6 +337,30 @@ class GuestDjIn(BaseModel):
     avoid: list[int] = Field(default_factory=list, max_length=2000)
 
 
+class DirectConnection(BaseModel):
+    uri: str
+    local: bool = Field(description="On the Plex server's own network.")
+
+
+class PlexDirectOut(BaseModel):
+    """What a player needs to play straight from Plex: the Plex server's addresses (on its own
+    network first; not Plex's relay), and a short-lived token for that server only. The player
+    tries them all and plays from the first that answers; when none does (or the token's
+    missing), nothing plays: the music never comes through Plekstender."""
+
+    connections: list[DirectConnection]
+    token: str | None
+    client: str = Field(
+        description="The start of the player's own name in Plex (X-Plex-Client-Identifier): "
+        "the player adds -{its id}, so Plex sees one player for its queue, its plays "
+        "(timelines) and Plex's conversions."
+    )
+    machine: str = Field(
+        description="The Plex server's machine identifier (for its play queues' server:// "
+        "addresses)."
+    )
+
+
 class RadioSong(BaseModel):
     rating_key: int
     title: str
@@ -406,6 +370,11 @@ class RadioSong(BaseModel):
 
 class RadioNextOut(BaseModel):
     songs: list[RadioSong]
+    close: bool = Field(
+        default=False,
+        description="The bridge DJ put nothing in because the two already sound close enough "
+        "(rather than finding nothing).",
+    )
 
 
 class MoarIn(BaseModel):

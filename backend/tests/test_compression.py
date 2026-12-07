@@ -31,8 +31,7 @@ async def test_json_is_compressed_and_music_is_not(app: FastAPI, plex: FakePlex)
     assert small.status_code == 200 and "content-encoding" not in small.headers
 
     song = await owner.get(
-        f"/api/servers/{sid}/player/tracks/300/stream",
-        params={"player": "test-player-0001"},
+        f"/api/servers/{sid}/mixes/try/300",
         headers={"Accept-Encoding": "gzip"},
     )
     assert song.status_code == 200 and song.headers["content-type"] == "audio/flac"

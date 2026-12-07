@@ -2,21 +2,29 @@ import type { QueueItem } from '../api/player'
 
 /**
  * Quality: how a track is sent, as the person chose it (one choice for Wi-Fi and wired, one for
- * mobile data), and what the file needs converting to for it, if anything. Plekstender converts
- * it (ffmpeg, cached): the player only asks for the target in the stream's address.
+ * mobile data), and what the file needs converting to for it, if anything. Plex converts it
+ * (its own converter makes MP3, at the bitrate asked for): the player asks Plex for it.
  */
 
-export type Quality = 'original' | 'cd' | '320' | '256' | '192' | '128' | '96'
-export type Target = 'flac' | 'hd88' | 'cd44' | 'cd48' | 'aac320' | 'aac256' | 'aac192' | 'aac128' | 'aac96'
+export type Quality = 'original' | '320' | '256' | '192' | '128' | '96'
+/** What Plex converts a track to: MP3 at this many kbps. */
+export type Target = number
 
 export const QUALITIES: { value: Quality; label: string }[] = [
   { value: 'original', label: 'Original (as the file is)' },
+  { value: '320', label: 'MP3 320 kbps' },
+  { value: '256', label: 'MP3 256 kbps' },
+  { value: '192', label: 'MP3 192 kbps' },
+  { value: '128', label: 'MP3 128 kbps' },
+  { value: '96', label: 'MP3 96 kbps' },
+]
+
+/** A public link's most (Plekstender converts those, for people without Plex): CD quality too. */
+export type LinkQuality = Quality | 'cd'
+export const LINK_QUALITIES: { value: LinkQuality; label: string }[] = [
+  QUALITIES[0],
   { value: 'cd', label: 'CD quality (FLAC, 16-bit)' },
-  { value: '320', label: '320 kbps' },
-  { value: '256', label: '256 kbps' },
-  { value: '192', label: '192 kbps' },
-  { value: '128', label: '128 kbps' },
-  { value: '96', label: '96 kbps' },
+  ...QUALITIES.slice(1).map((q) => ({ ...q, label: q.label.replace('MP3 ', '') })),
 ]
 
 const LOSSLESS = ['flac', 'alac', 'pcm', 'wav', 'aiff', 'ape', 'wavpack', 'tta']
@@ -40,33 +48,18 @@ function currentQuality(): Quality {
 }
 
 /** What a track needs converting to (null: the file as it is), for a quality and whether the
- * browser plays its format. */
+ * browser plays its format: MP3 at the quality's bitrate (320 for a file the browser can't
+ * play, at "Original"). */
 export function targetFor(item: QueueItem, plays: boolean, quality: Quality = currentQuality()): Target | null {
   const codec = (item.codec ?? '').toLowerCase()
-  const lossless = isLossless(codec)
-  const dsd = codec.startsWith('dsd')
-  // Hi-res: more than CD's 16 bits, or a rate above 48 kHz.
-  const hires = dsd || (item.bit_depth ?? 16) > 16 || (item.sampling_rate ?? 44100) > 48000
-  const cd = (): Target => ((item.sampling_rate ?? 44100) % 44100 === 0 || dsd ? 'cd44' : 'cd48')
-  if (quality === 'original') {
-    if (plays) return null
-    return dsd ? 'hd88' : lossless ? 'flac' : 'aac320'
-  }
-  if (quality === 'cd') {
-    if (lossless) return hires ? cd() : plays ? null : 'flac'
-    return plays ? null : 'aac320'
-  }
+  if (quality === 'original') return plays ? null : 320
   const kbps = Number(quality)
   // A lossy file already within it stays as it is (give or take an encoder's rounding).
-  if (!lossless && plays && item.bitrate && item.bitrate <= kbps * 1.1) return null
-  return `aac${kbps}` as Target
+  if (!isLossless(codec) && plays && item.bitrate && item.bitrate <= kbps * 1.1) return null
+  return kbps
 }
 
 /** A target in words, for the signal path. */
 export function describeTarget(target: Target): string {
-  if (target === 'flac') return 'FLAC, lossless'
-  if (target === 'hd88') return 'FLAC 24-bit · 88.2 kHz'
-  if (target === 'cd44') return 'FLAC 16-bit · 44.1 kHz (CD quality)'
-  if (target === 'cd48') return 'FLAC 16-bit · 48 kHz (CD quality)'
-  return `AAC ${target.slice(3)} kbps`
+  return `MP3 ${target} kbps`
 }

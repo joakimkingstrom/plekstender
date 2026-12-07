@@ -12,6 +12,7 @@ import { SharingSettings } from '../components/SharingSettings'
 import { ShortcutSettings } from '../components/ShortcutSettings'
 import { ThemeOptions } from '../components/ThemeOptions'
 import { Card } from '../components/ui'
+import { Stepper } from '../components/controls'
 import { YourNewsFeedsCard } from '../components/News'
 import { useStyle, useTheme } from '../theme'
 import { SettingsNavGroups, SettingsSearch } from '../components/SettingsNav'
@@ -324,9 +325,9 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
     <Card title="Quality">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD
-          quality), and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track
-          once, a second or two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+          How tracks come to you, straight from your Plex server. A file above the quality chosen is converted by Plex on its way, to MP3 at
+          that bitrate, and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE): those come as MP3 at 320 kbps.
+          Plex converts as it plays, so moving within a converted track starts it again from there.
         </p>
         {(
           [
@@ -569,6 +570,38 @@ function Radios() {
               onChange={(n) => put({ radio_degrees: Number(n) })}
             />
           </div>
+        </div>
+      </Card>
+      <Card title="The bridge DJ">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+          <span>
+            <span className="block font-medium">Tracks it puts between two of yours</span>
+            <span className="block text-muted">
+              The fewest for two a little apart, the most for two far apart, on what's playing and on stations. Two that already sound alike
+              get none: the queue says they’re already close enough.
+            </span>
+          </span>
+          <span className="flex items-center gap-2">
+            <Stepper
+              label="The fewest tracks"
+              value={settings.bridge_min}
+              min={0}
+              max={settings.bridge_max}
+              onChange={(n) => {
+                if (Number.isInteger(n) && n >= 0 && n <= settings.bridge_max) put({ bridge_min: n })
+              }}
+            />
+            <span className="text-muted">to</span>
+            <Stepper
+              label="The most tracks"
+              value={settings.bridge_max}
+              min={Math.max(1, settings.bridge_min)}
+              max={7}
+              onChange={(n) => {
+                if (Number.isInteger(n) && n >= Math.max(1, settings.bridge_min) && n <= 7) put({ bridge_max: n })
+              }}
+            />
+          </span>
         </div>
       </Card>
       <Card title="MOAR!">
