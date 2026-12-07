@@ -2,6 +2,7 @@
 // (Served over https, as Plekstender usually is: only https addresses can be played from.)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { QueueItem } from '../api/player'
+import { setAway } from '../away'
 import { hasDirect, isConversion, plexSource, prepareDirect, resetDirect, staleDirect, stopConversion } from './plexDirect'
 
 const item = { item_id: 9, rating_key: 300, part: '/library/parts/300/1/file.flac' } as QueueItem
@@ -64,6 +65,22 @@ it('in the app, Plex straight from the app when Plekstender can’t say: the sam
   expect(plexSource(1, item, null)).toBe('https://plex.example.com/library/parts/300/1/file.flac?X-Plex-Token=from-app')
   // (Plekstender's name for the player, so its play queues stay its own.)
   expect(new URL(plexSource(1, item, 192)!).searchParams.get('X-Plex-Client-Identifier')).toMatch(/^srv-/)
+})
+
+it('away from Plekstender, the app’s asked straight away (Plekstender isn’t waited on)', async () => {
+  const app = inTheApp()
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-1', client: 'srv', machine: 'machine-a' }
+  await prepareDirect(1) // (Plekstender said once: which Plex server)
+  staleDirect(1)
+  asked.length = 0
+  setAway(true)
+  try {
+    await prepareDirect(1)
+  } finally {
+    setAway(false)
+  }
+  expect(app.machines).toEqual(['machine-a'])
+  expect(asked.filter((a) => a.includes('/player/direct'))).toEqual([])
 })
 
 it('not when the app doesn’t know which Plex server, or is too old to say', async () => {

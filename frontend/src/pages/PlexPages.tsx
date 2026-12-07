@@ -6,12 +6,14 @@ import { useActiveServer } from '../api/library'
 import { plexList, plexPlaylists, plexStationsAndMixes, plexWithChildren, searchPlex, type PlexItem } from '../api/plexLibrary'
 import { Artwork } from '../components/library'
 import { fieldClass } from '../components/looks'
+import { StationTile } from '../components/RadioStations'
 import { Segmented } from '../components/Segmented'
 import { TilePlay } from '../components/TilePlay'
 import { Button, Notice, PageTitle, Spinner } from '../components/ui'
 import { formatDuration } from '../format'
 import { start } from '../player/engine'
 import type { QueueSource } from '../player/plexQueue'
+import { keptStations } from '../player/syncPack'
 
 /**
  * Play's Plex pages: the library read straight from the Plex server, for when Plekstender can't
@@ -440,11 +442,28 @@ export function PlexRadiosPage() {
     queryFn: () => plexStationsAndMixes(server!.serverId, server!.sections),
     enabled: Boolean(server),
   })
+  // Your own stations, as the app kept them (the sync pack): they play from what it kept.
+  const yours = useQuery({
+    queryKey: ['plex', 'kept-stations', server?.serverId],
+    queryFn: () => keptStations(server!.serverId),
+    enabled: Boolean(server),
+  })
   if (!server) return <NoServer />
   const { serverId } = server
   return (
     <div>
-      <PageTitle subtitle="Plex’s own radios and mixes for your library.">Radios</PageTitle>
+      <PageTitle subtitle="Your stations, and Plex’s own radios and mixes for your library.">Radios</PageTitle>
+      {(yours.data?.length ?? 0) > 0 && (
+        <Section title="Your stations">
+          <Tiles>
+            {yours.data!.map((st) => (
+              <li key={st.id}>
+                <StationTile serverId={serverId} station={st} />
+              </li>
+            ))}
+          </Tiles>
+        </Section>
+      )}
       <Shown query={found}>
         {({ stations, mixes }) => (
           <>

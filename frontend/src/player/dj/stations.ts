@@ -1,4 +1,6 @@
 import { api, unwrap, type Schemas } from '../../api/client'
+import { isAway } from '../../away'
+import { keepOnDevice, onDevice } from '../onDevice'
 import { trackTable, type Table, type TableTrack } from '../trackTable'
 import { bridgeLength, bridgeRange, ERA, FREEZE, nearestKeys, pathKeys, STRETCH_MOST, type RadioSong } from './guest'
 import { along, closest, heardLately, type Rng } from './variety'
@@ -90,17 +92,50 @@ export function songsOf(table: Table, keys: number[]): Song[] {
 
 const sources = new Map<string, { at: number; version: string; songs: Promise<Song[]> }>()
 
-/** The station's tracks to pick from, kept a few minutes. */
-function source(serverId: number, table: Table, spec: StationSpec): Promise<Song[]> {
-  const id = JSON.stringify([serverId, spec.source?.kind ?? 'library', spec.source?.ref ?? null, spec.left_out ?? []])
-  const kept = sources.get(id)
-  if (kept && kept.version === table.version && Date.now() - kept.at < SOURCE_MS) return kept.songs
-  const songs = unwrap(
+/** Which source a station plays from (the same for every station with it). */
+function sourceId(serverId: number, spec: StationSpec): string {
+  return JSON.stringify([serverId, spec.source?.kind ?? 'library', spec.source?.ref ?? null, spec.left_out ?? []])
+}
+
+/** A source as kept on the device (the sync pack): its tracks, and when Plekstender said. */
+export type KeptSource = { keys: number[]; at: number }
+export const sourceOnDevice = (serverId: number, spec: StationSpec) => `source:${sourceId(serverId, spec)}`
+
+/** A station's source from Plekstender, kept on the device for a time it's away. */
+export async function askSource(serverId: number, spec: StationSpec): Promise<number[]> {
+  const { keys } = await unwrap(
     api.POST('/api/servers/{server_id}/radio/source', {
       params: { path: { server_id: serverId } },
       body: { source: spec.source, left_out: spec.left_out, dj: spec.dj },
     }),
-  ).then((r) => songsOf(table, r.keys))
+  )
+  void keepOnDevice(sourceOnDevice(serverId, spec), { keys, at: Date.now() } satisfies KeptSource)
+  return keys
+}
+
+/** The source kept on the device: away from Plekstender (or when it can't say), what's kept. */
+async function sourceKeys(serverId: number, spec: StationSpec): Promise<number[]> {
+  const kept = () => onDevice<KeptSource>(sourceOnDevice(serverId, spec))
+  if (isAway()) {
+    const k = await kept()
+    if (k) return k.keys
+    throw new Error('This station hasn’t been kept for playing without Plekstender yet.')
+  }
+  try {
+    return await askSource(serverId, spec)
+  } catch (error) {
+    const k = await kept()
+    if (k) return k.keys
+    throw error
+  }
+}
+
+/** The station's tracks to pick from, kept a few minutes. */
+function source(serverId: number, table: Table, spec: StationSpec): Promise<Song[]> {
+  const id = sourceId(serverId, spec)
+  const kept = sources.get(id)
+  if (kept && kept.version === table.version && Date.now() - kept.at < SOURCE_MS) return kept.songs
+  const songs = sourceKeys(serverId, spec).then((keys) => songsOf(table, keys))
   songs.catch(() => sources.delete(id))
   if (sources.size > 32) sources.delete(sources.keys().next().value!)
   sources.set(id, { at: Date.now(), version: table.version, songs })

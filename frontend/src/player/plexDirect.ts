@@ -1,3 +1,4 @@
+import { isAway } from '../away'
 import { ApiError, api, unwrap } from '../api/client'
 import { playerId, type QueueItem } from '../api/player'
 
@@ -102,7 +103,8 @@ async function fromApp(serverId: number): Promise<Way | null> {
 
 async function find(serverId: number): Promise<Direct | null> {
   try {
-    const way = (await fromPlekstender(serverId)) ?? (await fromApp(serverId))
+    // (Away from Plekstender, away.ts: the app straight away, rather than wait on Plekstender.)
+    const way = (isAway() ? null : await fromPlekstender(serverId)) ?? (await fromApp(serverId))
     if (!way?.token) return null
     const { connections, client, machine } = way
     const token = way.token

@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router'
 import { stationPicture, useRadioStations, type RadioStation } from '../api/radio'
+import { useAway } from '../away'
 import { startStation, usePlayer } from '../player/engine'
 import { stationLine } from '../player/stations'
 import { Tooltip } from './Tooltip'
@@ -26,6 +27,9 @@ export function YourStations({ serverId, large = false }: { serverId: number; la
 export function StationTile({ serverId, station: st }: { serverId: number; station: RadioStation }) {
   const navigate = useNavigate()
   const player = usePlayer()
+  // Away from Plekstender (away.ts): it plays from what the app kept, but isn't edited, and its
+  // picture (Plekstender draws it) may not come.
+  const away = useAway()
   const playing = player.station?.id === st.id && player.status !== 'idle'
   return (
     <div className="group relative">
@@ -37,7 +41,17 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
         data-click="play"
         className="pop-art relative block aspect-square w-full overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
       >
-        <img src={stationPicture(serverId, st, 400)} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
+        {/* (Under the picture: its initial, as a cover without a picture has, when it can't come.) */}
+        <span className="absolute inset-0 flex items-center justify-center font-display text-2xl font-bold text-muted" aria-hidden>
+          {st.name.slice(0, 1).toUpperCase()}
+        </span>
+        <img
+          src={stationPicture(serverId, st, 400)}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+          draggable={false}
+          onError={(e) => (e.currentTarget.style.visibility = 'hidden')}
+        />
         <span className="absolute bottom-3 right-3 flex size-10 items-center justify-center rounded-full bg-accent text-on-accent opacity-0 shadow-lg transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
           <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
             <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
@@ -46,27 +60,29 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
       </button>
       <span className="mt-2 block truncate text-sm font-medium">{st.name}</span>
       <span className={`block truncate text-xs ${playing ? 'text-accent' : 'text-muted'}`}>{playing ? 'Playing' : stationLine(st)}</span>
-      <Tooltip content="Edit the station" className="absolute right-2 top-2">
-        <button
-          type="button"
-          aria-label={`Edit ${st.name}`}
-          onClick={() => navigate(`/play/radios/${st.id}`)}
-          className="flex size-8 items-center justify-center rounded-full bg-black/40 text-white/90 opacity-0 backdrop-blur transition-opacity hover:bg-black/60 group-hover:opacity-100 focus-visible:opacity-100"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            className="size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
+      {!away && (
+        <Tooltip content="Edit the station" className="absolute right-2 top-2">
+          <button
+            type="button"
+            aria-label={`Edit ${st.name}`}
+            onClick={() => navigate(`/play/radios/${st.id}`)}
+            className="flex size-8 items-center justify-center rounded-full bg-black/40 text-white/90 opacity-0 backdrop-blur transition-opacity hover:bg-black/60 group-hover:opacity-100 focus-visible:opacity-100"
           >
-            <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
-          </svg>
-        </button>
-      </Tooltip>
+            <svg
+              viewBox="0 0 24 24"
+              className="size-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden
+            >
+              <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4" />
+            </svg>
+          </button>
+        </Tooltip>
+      )}
     </div>
   )
 }

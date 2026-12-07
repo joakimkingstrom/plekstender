@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { plexLevels, plexLyricsText } from '../player/plexDirect'
 import { parseLyrics, RANK } from '../player/lyricsParse'
-import { moarPick, type MoarPick } from '../player/dj/moar'
+import { forgetMoarKept, moarPick, type MoarPick } from '../player/dj/moar'
+import { appFindsPlex, isAway } from '../away'
+import { keepOnDevice, onDevice } from '../player/onDevice'
 import { api, unwrap, type Schemas } from './client'
 
 // Play queues are kept straight in Plex, by the player.
@@ -63,14 +65,40 @@ export function useLevels(serverId: number | null, ratingKey: number | undefined
 
 const NO_LYRICS: Lyrics = { kind: 'none', lines: [] }
 
+/** File lyrics as the app keeps them on the device (the sync pack), with when. */
+type KeptLyrics = { lyrics: Lyrics; at: number }
+const lyricsOnDevice = (serverId: number, ratingKey: number) => `lyrics:${serverId}:${ratingKey}`
+
 /** A track's lyrics in its own files, which Plekstender reads (Plex doesn't read Lyricsfiles,
- * and may not have the rest): none without the music folder mapped. */
-function fileLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
-  return unwrap(
-    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/file-lyrics', {
-      params: { path: { server_id: serverId, rating_key: ratingKey } },
-    }),
-  )
+ * and may not have the rest): none without the music folder mapped. In the app, kept on the
+ * device, for a time Plekstender's away (then what's kept, or none). */
+async function fileLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
+  const key = lyricsOnDevice(serverId, ratingKey)
+  if (isAway()) return (await onDevice<KeptLyrics>(key))?.lyrics ?? NO_LYRICS
+  try {
+    const lyrics = await unwrap(
+      api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/file-lyrics', {
+        params: { path: { server_id: serverId, rating_key: ratingKey } },
+      }),
+    )
+    if (appFindsPlex()) void keepOnDevice(key, { lyrics, at: Date.now() } satisfies KeptLyrics)
+    return lyrics
+  } catch (error) {
+    const kept = await onDevice<KeptLyrics>(key)
+    if (kept) return kept.lyrics
+    throw error
+  }
+}
+
+/** In the app, the lyrics in the files of the tracks coming up, kept ahead (one already kept
+ * isn't asked for again within a week). */
+export async function keepLyricsAhead(serverId: number, ratingKeys: number[]): Promise<void> {
+  if (!appFindsPlex() || isAway()) return
+  for (const ratingKey of ratingKeys) {
+    const kept = await onDevice<KeptLyrics>(lyricsOnDevice(serverId, ratingKey))
+    if (kept && Date.now() - kept.at < 7 * 24 * 60 * 60_000) continue
+    await fileLyrics(serverId, ratingKey).catch(() => undefined)
+  }
 }
 
 /** A track's lyrics from Plex (a stream of its file), read here. */
@@ -103,10 +131,9 @@ export function fetchMoarSeen(serverId: number): Promise<number> {
   return unwrap(api.GET('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then((r) => r.count)
 }
 
-export function forgetMoar(serverId: number): Promise<void> {
-  return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(
-    () => undefined,
-  )
+export async function forgetMoar(serverId: number): Promise<void> {
+  await unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } }))
+  await forgetMoarKept(serverId)
 }
 
 export type PlexMix = Schemas['PlexMixOut']

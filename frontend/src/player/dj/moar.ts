@@ -1,4 +1,6 @@
 import { ApiError, api } from '../../api/client'
+import { isAway } from '../../away'
+import { dropFromDevice, keepOnDevice, onDevice } from '../onDevice'
 import { plexNearest } from '../plexDirect'
 import { trackTable, type TableTrack } from '../trackTable'
 import type { Rng } from './variety'
@@ -8,7 +10,8 @@ import type { Rng } from './variety'
  * the player. Either another track by the playing artist (from the deep cuts to the favourites,
  * by where the person's slider is: popularity and their ratings together), or one that sounds
  * like it (one of the closest few by Plex's sonic analysis, at random, not always the very
- * closest). What it adds is remembered by Plekstender and left out for 30 days.
+ * closest). What it adds is remembered by Plekstender and left out for 30 days (kept on the
+ * device too, for a time Plekstender's away).
  */
 
 export type MoarMode = 'artist' | 'alike'
@@ -38,21 +41,80 @@ export function nearestTheSpot(songs: [number, number | null, number | null][], 
   return [...place.keys()].sort((a, b) => Math.abs(place.get(a)! - at) - Math.abs(place.get(b)! - at) || a - b).slice(0, CLOSEST)
 }
 
-/** What MOAR! added lately (left out); none when Plekstender can't say. */
-async function seen(serverId: number): Promise<Set<number>> {
-  try {
-    const { data } = await api.GET('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })
-    return new Set(data?.keys ?? [])
-  } catch {
-    return new Set()
-  }
+/** MOAR!'s memory as kept on the device (the sync pack): what Plekstender last said it added
+ * lately, and what it added since without Plekstender (sent once it's back: `syncMoar`). */
+type KeptMoar = { keys: number[]; away: number[] }
+const moarOnDevice = (serverId: number) => `moar:${serverId}`
+
+async function keptMoar(serverId: number): Promise<KeptMoar> {
+  return (await onDevice<KeptMoar>(moarOnDevice(serverId))) ?? { keys: [], away: [] }
 }
 
-/** Remembered by Plekstender (waited for: the next pick mustn't be this one). */
+/** What MOAR! added lately (left out): Plekstender's, else what's kept on the device. */
+async function seen(serverId: number): Promise<Set<number>> {
+  const kept = await keptMoar(serverId)
+  if (!isAway()) {
+    try {
+      const { data } = await api.GET('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })
+      if (data) {
+        const keys = data.keys ?? []
+        void keepOnDevice(moarOnDevice(serverId), { keys, away: kept.away } satisfies KeptMoar)
+        return new Set([...keys, ...kept.away])
+      }
+    } catch {
+      // (what's kept does)
+    }
+  }
+  return new Set([...kept.keys, ...kept.away])
+}
+
+/** Remembered by Plekstender (waited for: the next pick mustn't be this one); kept on the
+ * device till it can be, when it's away. */
 async function remember(serverId: number, key: number): Promise<void> {
-  await api
-    .POST('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } }, body: { rating_key: key } })
-    .catch(() => undefined)
+  let told = false
+  if (!isAway()) {
+    const { response } = await api
+      .POST('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } }, body: { rating_key: key } })
+      .catch(() => ({ response: null }))
+    told = Boolean(response?.ok)
+  }
+  const kept = await keptMoar(serverId)
+  const others = (keys: number[]) => keys.filter((k) => k !== key)
+  await keepOnDevice(
+    moarOnDevice(serverId),
+    (told
+      ? { keys: [...others(kept.keys), key], away: kept.away }
+      : { keys: kept.keys, away: [...others(kept.away), key] }) satisfies KeptMoar,
+  )
+}
+
+/** The sync pack's part: tell Plekstender what MOAR! added while it was away, and keep what
+ * it says now. */
+export async function syncMoar(serverId: number): Promise<void> {
+  await sendMoarAway(serverId)
+  await seen(serverId)
+}
+
+/** MOAR!'s memory forgotten (Settings): on the device too. */
+export async function forgetMoarKept(serverId: number): Promise<void> {
+  await dropFromDevice(moarOnDevice(serverId))
+}
+
+async function sendMoarAway(serverId: number): Promise<void> {
+  const kept = await keptMoar(serverId)
+  const left = [...kept.away]
+  while (left.length) {
+    const { response } = await api
+      .POST('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } }, body: { rating_key: left[0] } })
+      .catch(() => ({ response: null }))
+    if (!response?.ok && response?.status !== 404) break
+    const sent = left.shift()!
+    const now = await keptMoar(serverId)
+    await keepOnDevice(moarOnDevice(serverId), {
+      keys: [...now.keys, sent],
+      away: now.away.filter((k) => k !== sent),
+    } satisfies KeptMoar)
+  }
 }
 
 function byArtist(tracks: TableTrack[], song: TableTrack, leftOut: Set<number>, at: number, rng: Rng): MoarPick | null {

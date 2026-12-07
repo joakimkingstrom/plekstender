@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Schemas } from './api/client'
+import { forgetDevice } from './player/onDevice'
+import { resetTable } from './player/trackTable'
 
 /**
  * Away from Plekstender: in the desktop app, signed in to Plex itself (its bridge's version 4),
@@ -32,8 +34,22 @@ export function kept(): Kept | null {
   }
 }
 
+/** Forget what was kept for a time Plekstender can't say (signing out): who you are, your
+ * servers, ratings not yet sent (they're in Plex), and the rest of the sync pack (onDevice). */
+export function forgetForAway(): void {
+  for (const key of [KEPT, 'plekstender-kept-ratings']) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // (nothing kept)
+    }
+  }
+  void forgetDevice()
+  resetTable()
+}
+
 /** Whether Play's in the desktop app, which can find Plex itself (bridge 4). */
-function appFindsPlex(): boolean {
+export function appFindsPlex(): boolean {
   const native = (window as { plekstender?: { native?: { version?: unknown; plexDirect?: unknown } } }).plekstender?.native
   return typeof native?.version === 'number' && native.version >= 4 && typeof native.plexDirect === 'function'
 }

@@ -1,3 +1,4 @@
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 /** The DJs, picking in the player: the track table from Plekstender, what sounds alike from Plex.
@@ -54,6 +55,8 @@ const asked: { path: string; search: string; method: string; body: unknown }[] =
 
 beforeEach(() => {
   vi.resetModules()
+  vi.stubGlobal('indexedDB', new IDBFactory()) // (nothing kept on the device yet)
+  vi.stubGlobal('IDBKeyRange', IDBKeyRange)
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW * 1000)
   localStorage.clear()
@@ -105,6 +108,11 @@ beforeEach(() => {
         // (One version of each: Karma Police from OK Computer.)
         return json({ keys: ROWS.filter((r) => r[0] !== 302 && !out.has(r[3])).map((r) => r[0]) })
       }
+      if (url.pathname.endsWith('/radio/stations'))
+        return json([
+          { ...library, id: 1, name: 'Everything' },
+          { ...calmer, id: 2, name: 'No Radiohead' },
+        ])
       if (url.pathname.endsWith('/player/moar/seen')) {
         if (input.method === 'POST') moarSeen.push((body as { rating_key: number }).rating_key)
         return input.method === 'POST' ? new Response(null, { status: 204 }) : json({ count: moarSeen.length, keys: moarSeen })
@@ -192,6 +200,31 @@ it('keeps the track table, and asks again an hour on (sent only when changed)', 
   expect(await trackTable(5)).toBe(first)
 })
 
+it('keeps the track table on the device: after a reload, only asked whether it’s changed', async () => {
+  const tables = () => asked.filter((a) => a.path.endsWith('/track-table'))
+  const first = await import('../trackTable')
+  await first.trackTable(5)
+  expect(tables()).toHaveLength(1)
+  // A reload: the one on the device, asked about (unchanged: 304).
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('table:5')).toBeTruthy())
+  vi.resetModules()
+  const again = await (await import('../trackTable')).trackTable(5)
+  expect(again!.byKey.get(300)!.title).toBe('Paranoid Android')
+  expect(tables()).toHaveLength(2)
+  expect(asked.at(-1)!.path).toMatch(/track-table$/)
+})
+
+it('away from Plekstender, the DJs go on from the table on the device', async () => {
+  await (await import('../trackTable')).trackTable(5)
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('table:5')).toBeTruthy())
+  vi.resetModules()
+  ;(await import('../../away')).setAway(true)
+  asked.length = 0
+  const table = await (await import('../trackTable')).trackTable(5)
+  expect(table!.tracks).toHaveLength(6)
+  expect(asked).toEqual([]) // (Plekstender not even asked)
+})
+
 // --- the DJs on what plays -----------------------------------------------------------------
 
 it('plays along with what plays: gemini, freeze, groupie, contempo, the bridge and stretch', async () => {
@@ -247,6 +280,7 @@ it('finds one from the same era', async () => {
 // --- the stations --------------------------------------------------------------------------
 
 const library = { source: { kind: 'library' as const }, dj: 'none' as const, left_out: [], dials: { popularity: 0, rating: 0, energy: 0 } }
+const calmer = { ...library, left_out: [{ kind: 'artist' as const, key: 100, name: 'Radiohead' }] }
 
 it('plays a station: never what it played, what’s left out stays out', async () => {
   const { nextSongs } = await import('./stations')
@@ -265,6 +299,41 @@ it('plays a station: never what it played, what’s left out stays out', async (
   // The source is asked for once, then kept.
   await nextSongs(5, library, [], 1, 0, rng)
   expect(asked.filter((a) => a.path.endsWith('/radio/source'))).toHaveLength(2)
+})
+
+it('the sync pack (in the app): your stations and what they play from, kept for playing away', async () => {
+  ;(window as { plekstender?: unknown }).plekstender = { native: { version: 4, plexDirect: async () => null } }
+  try {
+    const { syncPack } = await import('../syncPack')
+    await syncPack(5)
+    expect(asked.filter((a) => a.path.endsWith('/radio/source'))).toHaveLength(2)
+    await syncPack(5) // (looked at once an hour)
+    expect(asked.filter((a) => a.path.endsWith('/radio/stations'))).toHaveLength(1)
+    await vi.waitFor(async () => expect(await (await import('../onDevice')).keptKeys('source:')).toHaveLength(2))
+
+    // A reload, away from Plekstender: your stations play from what was kept.
+    vi.resetModules()
+    ;(await import('../../away')).setAway(true)
+    asked.length = 0
+    expect((await (await import('../syncPack')).keptStations(5)).map((s) => s.name)).toEqual(['Everything', 'No Radiohead'])
+    const { nextSongs } = await import('./stations')
+    const { seeded } = await variety()
+    const songs = await nextSongs(5, calmer, [], 3, 0, seeded(3))
+    expect(songs.length).toBeGreaterThan(0)
+    expect(songs.map((s) => s.artist)).not.toContain('Radiohead')
+    expect(asked.filter((a) => !a.path.startsWith('/library'))).toEqual([]) // (Plekstender not asked)
+    // One never kept (an artist's radio started away): it says so.
+    await expect(nextSongs(5, { ...library, source: { kind: 'artist', ref: 101 } }, [], 1, 0, seeded(1))).rejects.toThrow(
+      /hasn’t been kept/,
+    )
+  } finally {
+    delete (window as { plekstender?: unknown }).plekstender
+  }
+})
+
+it('a browser keeps no sync pack (it can’t play without Plekstender)', async () => {
+  await (await import('../syncPack')).syncPack(5)
+  expect(asked).toEqual([])
 })
 
 it('leans the way the dials say', async () => {
@@ -344,6 +413,28 @@ it('MOAR! by the artist: one of each song, nothing it added lately, nothing in t
   await expect(moarPick(5, 300, [])).rejects.toMatchObject({ status: 404 }) // (nothing new)
   moarSeen = []
   expect((await moarPick(5, 300, [301])).title).toBe('Lucky') // (nor another version of 301)
+})
+
+it('MOAR! away from Plekstender: remembers on the device, and tells Plekstender once it’s back', async () => {
+  ;(await import('../trackTable')).trackTable(5) // (kept on the device)
+  const first = await (await import('./moar')).moarPick(5, 300, [])
+  expect(moarSeen).toEqual([first.rating_key])
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('moar:5')).toBeTruthy())
+
+  // A reload, away: what it added lately is still left out; what it adds now is kept.
+  vi.resetModules()
+  ;(await import('../../away')).setAway(true)
+  asked.length = 0
+  const second = await (await import('./moar')).moarPick(5, 300, [])
+  expect(second.rating_key).not.toBe(first.rating_key)
+  await expect((await import('./moar')).moarPick(5, 300, [])).rejects.toMatchObject({ status: 404 })
+  expect(asked.filter((a) => a.path.includes('/moar/'))).toEqual([]) // (Plekstender not asked)
+
+  // Back: the sync pack tells Plekstender.
+  ;(await import('../../away')).setAway(false)
+  await (await import('./moar')).syncMoar(5)
+  expect(moarSeen).toEqual([first.rating_key, second.rating_key])
+  expect(await (await import('../onDevice')).onDevice('moar:5')).toEqual({ keys: [first.rating_key, second.rating_key], away: [] })
 })
 
 it('MOAR! that sounds alike: one of the closest few, not the very closest', async () => {

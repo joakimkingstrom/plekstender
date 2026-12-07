@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { forgetForAway } from '../away'
 import { ApiError, api, unwrap, type Schemas } from './client'
 
 export const keys = {
@@ -34,6 +35,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => unwrap(api.POST('/api/auth/logout')),
     onSuccess: () => {
+      forgetForAway()
       qc.clear()
       qc.setQueryData(keys.me, null)
     },

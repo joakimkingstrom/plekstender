@@ -35,6 +35,7 @@ Play plays straight from Plex: Plekstender gives it the Plex server's addresses 
 - `src/plexAccount.ts` talks to Plex; `signInToPlex` and `plexWay` in `src/main.ts` keep the sign-in and answer Play.
 - With Plekstender away as the app opens, the app shows its own Play all the same, when it's signed in to Plex. Play then goes on with Plex alone: from what it kept the last time Plekstender answered (who you are, your servers), with its Plex pages only (search, artists, albums, Plex's playlists, radios and mixes, read straight from Plex). It asks Plekstender again every minute, and is whole again once it answers. See `frontend/src/away.ts`.
 - Rating while Plekstender's away goes straight to Plex (`/:/rate`), and is kept too: once Plekstender answers, Play sends it what was rated meanwhile, as of when (`rated_at`), so its ratings and undo have it at once. See `frontend/src/api/keptRatings.ts`. Plays already go to Plex as they happen.
+- While Plekstender answers, the app keeps a sync pack for a time it doesn't (`frontend/src/player/syncPack.ts`): the track table, your stations and the tracks each plays from, MOAR!'s memory, and the lyrics in the files of what plays and the next few tracks. Away, the DJs, your stations (on the Radios page), MOAR! and those lyrics go on from it. Signing out forgets it.
 - A request Play sends on to a server that's away is given up after 20 seconds without an answer beginning, so Play isn't left waiting.
 
 ## How it fits together
