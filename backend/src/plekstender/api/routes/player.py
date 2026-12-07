@@ -251,7 +251,7 @@ async def direct(
     return PlexDirectOut(connections=found, token=token)
 
 
-# --- streams (shared links, AirPlay, a mix tape tried out; the player plays from Plex) --------
+# --- streams (shared links, a mix tape tried out; the player and casting play from Plex) ---
 
 
 async def stream_converted(

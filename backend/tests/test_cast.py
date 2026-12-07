@@ -1,5 +1,5 @@
-"""Casting: the admin's Cast app (and the receiver's address to register), a song's signed
-links for a Chromecast, and those links working without a login until they run out."""
+"""Casting: the admin's Cast app (and the receiver's address to register). The Chromecast
+plays straight from Plex: no links of Plekstender's for it any more."""
 
 from __future__ import annotations
 
@@ -10,9 +10,8 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from plekstender import casting, origins
-from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
-from tests.fakes import CSRF, FakePlex, client_for
+from tests.fakes import CSRF, FakePlex
 from tests.test_sync import owner_with_library
 
 pytestmark = pytest.mark.db
@@ -22,16 +21,6 @@ pytestmark = pytest.mark.db
 def _fresh() -> Iterator[None]:
     yield
     origins.forget()
-
-
-def test_links_are_signed_and_run_out() -> None:
-    settings = get_settings()
-    token = casting.sign(settings, 3, 300, now=1000)
-    assert casting.verify(settings, token, now=1000 + 60) == (3, 300)
-    assert casting.verify(settings, token, now=1000 + casting.LINK_FOR + 1) is None
-    us, _key, until, mac = token.split(".")
-    assert casting.verify(settings, f"{us}.301.{until}.{mac}", now=1000) is None  # (another song)
-    assert casting.verify(settings, "not-a-token", now=1000) is None
 
 
 async def test_casting(app: FastAPI, plex: FakePlex) -> None:
@@ -74,21 +63,8 @@ async def test_casting(app: FastAPI, plex: FakePlex) -> None:
         await db.commit()
     assert (await owner.get("/api/cast")).json()["app_id"] == "0F0F0F0F"
 
-    media = await owner.post(
+    # (No links through Plekstender: the Chromecast plays from Plex.)
+    gone = await owner.post(
         f"/api/servers/{sid}/cast/media", json={"rating_key": 300}, headers=CSRF
     )
-    assert media.status_code == 200, media.text
-    links = media.json()
-    assert links["url"].startswith("http://testserver/api/cast/s/")
-    assert links["content_type"] == "audio/flac"
-
-    # A Chromecast (no login) plays it.
-    tv = client_for(app)
-    song = await tv.get(links["url"].removeprefix("http://testserver"))
-    assert song.status_code == 200 and song.content == b"paranoid android"
-    assert (await tv.get("/api/cast/s/3.300.99999999999.forged")).status_code == 404
-    # Not someone else's song, nor one that isn't there.
-    missing = await owner.post(
-        f"/api/servers/{sid}/cast/media", json={"rating_key": 999}, headers=CSRF
-    )
-    assert missing.status_code == 404
+    assert gone.status_code in (404, 405)

@@ -104,6 +104,15 @@ export function plexSource(serverId: number, item: QueueItem, target: number | n
   return `${found.base}/music/:/transcode/universal/start.mp3?${params}&X-Plex-Token=${token}`
 }
 
+/** A picture from Plex (a cover: an item's `thumb`), scaled by Plex to `size` pixels square
+ * at most, at the address found and with its short-lived token (for a Chromecast, say). Null:
+ * no picture, or no way to Plex. */
+export function plexPhoto(serverId: number, thumb: string | null | undefined, size = 1200): string | null {
+  if (!thumb || !found || found.serverId !== serverId) return null
+  const params = new URLSearchParams({ url: thumb, width: String(size), height: String(size), minSize: '1', upscale: '1' })
+  return `${found.base}/photo/:/transcode?${params}&X-Plex-Token=${encodeURIComponent(found.token)}`
+}
+
 /** Whether an address is one of Plex's conversions. */
 export function isConversion(src: string): boolean {
   return src.includes('/music/:/transcode/universal/start')

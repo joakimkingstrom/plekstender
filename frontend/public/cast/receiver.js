@@ -1,5 +1,5 @@
 // Plekstender's Chromecast receiver: Google's receiver library plays what the computer sends
-// (each song a signed link, its cover too); this draws it. A message on our namespace opens
+// (each track and its cover straight from Plex, by the sender's short-lived token); this draws it. A message on our namespace opens
 // karaoke or sing-along: the song's timed lines (karaoke.js times them as the computer does),
 // drawn against the song's time here, so the words fill in step with what the TV plays.
 ;(() => {
