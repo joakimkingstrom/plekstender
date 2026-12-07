@@ -34,7 +34,7 @@ import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { sendKeptRatings } from '../api/keptRatings'
-import { syncPack } from '../player/syncPack'
+import { followQueue, syncPack } from '../player/syncPack'
 import { staleTable } from '../player/trackTable'
 import { libraryKeys, useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
@@ -235,6 +235,7 @@ export function Layout() {
     const timer = setInterval(() => void syncPack(activeId), 60 * 60_000)
     return () => clearInterval(timer)
   }, [away, unreachable, meId, activeId])
+  useEffect(() => followQueue(), [])
   // The engine follows the fade settings.
   useEffect(
     () =>

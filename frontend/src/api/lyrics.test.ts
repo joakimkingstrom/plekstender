@@ -1,7 +1,10 @@
 // @vitest-environment-options {"url": "https://plekstender.example.com/play"}
+import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setAway } from '../away'
+import { forgetDevice } from '../player/onDevice'
 import { plexLevels, resetDirect } from '../player/plexDirect'
-import { fetchLyrics } from './player'
+import { fetchLyrics, keepLyricsAhead } from './player'
 
 const PLEX = 'https://plex.example.com'
 let files: unknown
@@ -51,7 +54,12 @@ beforeEach(() => {
   )
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(async () => {
+  vi.unstubAllGlobals()
+  setAway(false)
+  delete (window as { plekstender?: unknown }).plekstender
+  await forgetDevice()
+})
 
 it('takes a track’s loudness curve straight from Plex, asking for its metadata once', async () => {
   expect(await plexLevels(5, 300)).toEqual([-40.5, -12.25, -6])
@@ -72,4 +80,26 @@ it('reads Plex’s lyrics itself (the timed file first), and takes the files’ 
   files = { kind: 'plain', lines: [{ time_ms: null, text: 'Just words', words: [] }] }
   plexLrc = null
   expect(await fetchLyrics(5, 300)).toEqual(files)
+})
+
+it('in the app, keeps the files’ lyrics on the device (ahead too), for when Plekstender’s away', async () => {
+  ;(window as { plekstender?: unknown }).plekstender = { native: { version: 4, plexDirect: async () => null } }
+  files = { kind: 'plain', lines: [{ time_ms: null, text: 'Kept words', words: [] }] }
+  plexLrc = null
+  await keepLyricsAhead(5, [300, 301])
+  expect(asked.filter((a) => a.includes('/file-lyrics'))).toHaveLength(2)
+  await keepLyricsAhead(5, [300, 301]) // (kept: not asked again)
+  expect(asked.filter((a) => a.includes('/file-lyrics'))).toHaveLength(2)
+
+  setAway(true)
+  asked.length = 0
+  expect(await fetchLyrics(5, 301)).toEqual(files)
+  expect(asked.filter((a) => a.includes('/file-lyrics'))).toEqual([])
+  // Never kept: Plex's alone.
+  expect((await fetchLyrics(5, 302)).kind).toBe('none')
+})
+
+it('a browser keeps none (it can’t play without Plekstender)', async () => {
+  await keepLyricsAhead(5, [300])
+  expect(asked).toEqual([])
 })
