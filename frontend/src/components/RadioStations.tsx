@@ -41,6 +41,10 @@ export function StationTile({ serverId, station: st }: { serverId: number; stati
         data-click="play"
         className="pop-art relative block aspect-square w-full overflow-hidden rounded-xl bg-surface-2 text-left text-white shadow"
       >
+        {/* (Under the picture: its initial, as a cover without a picture has, when it can't come.) */}
+        <span className="absolute inset-0 flex items-center justify-center font-display text-2xl font-bold text-muted" aria-hidden>
+          {st.name.slice(0, 1).toUpperCase()}
+        </span>
         <img
           src={stationPicture(serverId, st, 400)}
           alt=""
