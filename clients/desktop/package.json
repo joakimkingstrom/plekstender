@@ -2,7 +2,7 @@
   "name": "plekstender-desktop",
   "productName": "Plekstender",
   "version": "0.1.1",
-  "description": "Plekstender for Windows, macOS and Linux: your server's Play, with shortcuts, notifications and the tray.",
+  "description": "Plekstender for Windows, macOS and Linux: Play, with shortcuts, notifications and the tray.",
   "homepage": "https://plekstender.com",
   "license": "MIT",
   "author": "Plekstender",
@@ -17,7 +17,8 @@
     "format:check": "prettier . --check",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "dist": "npm run build && electron-builder --publish never"
+    "play": "node scripts/copy-play.mjs",
+    "dist": "npm run build && npm run play && electron-builder --publish never"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

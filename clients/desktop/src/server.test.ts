@@ -23,10 +23,17 @@ describe('checkServer', () => {
   it('knows a Plekstender server by its health (its version), even with its database down', async () => {
     await expect(checkServer('https://m.example', answer(200, { status: 'ok', version: '0.2.1320' }))).resolves.toEqual({
       version: '0.2.1320',
+      api: null,
     })
     await expect(checkServer('https://m.example', answer(503, { status: 'degraded', version: '0.2.1320' }))).resolves.toEqual({
       version: '0.2.1320',
+      api: null,
     })
+  })
+  it('and its API’s fingerprint, when it has one', async () => {
+    await expect(
+      checkServer('https://m.example', answer(200, { status: 'ok', version: '0.2.0', api: 'adc4977a84d0f23f' })),
+    ).resolves.toEqual({ version: '0.2.0', api: 'adc4977a84d0f23f' })
   })
   it('says so when nothing answers, or something else does', async () => {
     await expect(checkServer('https://m.example', async () => Promise.reject(new Error('ENOTFOUND')))).rejects.toThrow(

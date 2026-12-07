@@ -77,7 +77,16 @@ jobs:
         with:
           node-version: 26
           cache: npm
-          cache-dependency-path: clients/desktop/package-lock.json
+          cache-dependency-path: |
+            clients/desktop/package-lock.json
+            frontend/package-lock.json
+      # The app carries its own copy of Play (src/bundled.ts): built here, and copied in by
+      # npm run dist.
+      - name: Build Play
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
       - run: npm ci
       # Signed only on pushes to main (pull requests, even the repository's own, get no secrets
       # here), and only when the secrets are there.

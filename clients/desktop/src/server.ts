@@ -22,10 +22,12 @@ export function serverAddress(typed: string): string {
   return url.origin
 }
 
-export type Health = { version: string }
+/** `api`: its API's fingerprint (null from a server from before them): the app's own Play is
+ * used while it's the one that Play was built for (bundled.ts). */
+export type Health = { version: string; api: string | null }
 
-/** Ask the server at `origin` who it is. Resolves with its version, or throws with a message
- * to show. (`get` is fetch: the app passes its own, the tests a fake.) */
+/** Ask the server at `origin` who it is. Resolves with its version and its API's fingerprint, or
+ * throws with a message to show. (`get` is fetch: the app passes its own, the tests a fake.) */
 export async function checkServer(origin: string, get: (url: string) => Promise<Response>): Promise<Health> {
   let response: Response
   try {
@@ -38,7 +40,8 @@ export async function checkServer(origin: string, get: (url: string) => Promise<
   // (503: its database is down, but it is Plekstender: Play says what's wrong.)
   if (typeof version !== 'string' || (!response.ok && response.status !== 503))
     throw new Error(`Something answered at ${origin}, but it isn’t a Plekstender server.`)
-  return { version }
+  const api = (body as { api?: unknown }).api
+  return { version, api: typeof api === 'string' ? api : null }
 }
 
 /** Whether `url` is on your server (Play's own pages), so it opens in the app's window. */
