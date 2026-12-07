@@ -41,10 +41,9 @@ import {
   type PlayerState,
   setItemRating,
 } from '../player/engine'
-import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
 import { openNowPlaying } from '../player/nowPlaying'
-import { grade, GRADE_PILL, signalPath, summary } from '../player/signalPath'
+import { grade, GRADE_PILL, heardLabel, signalPath, summary } from '../player/signalPath'
 import {
   BAR_HEIGHT,
   between,
@@ -446,15 +445,13 @@ function SongText({ item, serverId }: { item: QueueItem; serverId: number | null
   )
 }
 
-/** The file's format ("FLAC 16/44.1"): a click shows the signal path. */
-/** The file's format; a click shows the signal path (in the bar and in now playing). */
+/** What reaches the output ("FLAC 16/44.1", "MP3 192"); a click shows the signal path (in the
+ * bar and in now playing). */
 export function FormatBadge({ item, big = false }: { item: QueueItem; big?: boolean }) {
   const player = usePlayer()
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const open = anchor !== null
-  const label = formatLabel(item)
   useEqualiser() // (drawn again when it's changed)
-  if (!label) return null
   // Its border says how good what reaches the speakers is (green: lossless as it is; blue:
   // that, levelled or equalised; yellow: lossless but resampled or converted; orange: lossy).
   const out = { ...outputOf(), volume: player.volume, muted: player.muted }
@@ -462,6 +459,8 @@ export function FormatBadge({ item, big = false }: { item: QueueItem; big?: bool
   const level = levelOfTrack(item)
   const eq = equalised()
   const how = summary(item, out, target, browserPlays(item), level, eq)
+  const label = heardLabel(item, out, target)
+  if (!label) return null
   return (
     <>
       <Tooltip content={`Signal path · ${how}`} className="shrink-0">
