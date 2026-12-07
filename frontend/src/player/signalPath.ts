@@ -3,8 +3,8 @@ import { describeTarget, type Target } from './quality'
 
 /**
  * The signal path (as in the Play mockup): what happens to the music on its way from the file to
- * the speakers. The source (the file), Plex and Plekstender (played as it is, or converted for
- * the person's quality or the browser), the browser (decoding, resampling to the output's rate,
+ * the speakers. The source (the file), Plex (played as it is, or converted for the person's
+ * quality or the browser), the browser (decoding, resampling to the output's rate,
  * the volume) and the output.
  */
 
@@ -21,13 +21,10 @@ function isLossless(item: QueueItem): boolean {
   return LOSSLESS.includes((item.codec ?? '').toLowerCase())
 }
 
-/** The rate the browser gets: the file's, or what it was converted to. */
+/** The rate the browser gets: the file's, or (Plex's MP3) at most 48 kHz. */
 function rateSent(item: QueueItem, target: Target | null): number | null {
   const rate = item.sampling_rate ?? null
-  if (target === 'cd44') return 44100
-  if (target === 'cd48') return 48000
-  if (target === 'hd88') return 88200
-  if (target?.startsWith('aac') && rate && rate > 48000) return rate % 44100 === 0 ? 44100 : 48000
+  if (target && rate && rate > 48000) return rate % 44100 === 0 ? 44100 : 48000
   return rate
 }
 
@@ -37,17 +34,16 @@ function rateSent(item: QueueItem, target: Target | null): number | null {
  * - best: a lossless file as it is, all the way (the volume aside);
  * - improved: as best, and levelled (each track at the same loudness) or equalised: made
  *   better on the way;
- * - good: lossless, but resampled to the output's rate, or converted to a lower lossless form;
- * - fair: a lossy file, or converted to one.
+ * - good: lossless, but resampled to the output's rate;
+ * - fair: a lossy file, or converted to one (Plex's MP3).
  */
 export type Grade = 'best' | 'improved' | 'good' | 'fair'
 
 export function grade(item: QueueItem, out: Output, target: Target | null = null, improved = false): Grade {
-  if (!isLossless(item) || target?.startsWith('aac')) return 'fair'
+  if (!isLossless(item) || target) return 'fair'
   const sent = rateSent(item, target)
   const resampled = Boolean(out.sampleRate && sent && out.sampleRate !== sent)
-  // (Converted to FLAC as it is, for a browser that can't play the file: nothing's lost.)
-  if (resampled || (target && target !== 'flac')) return 'good'
+  if (resampled) return 'good'
   return improved ? 'improved' : 'best'
 }
 
@@ -63,14 +59,13 @@ export const GRADE_PILL: Record<Grade, string> = {
 const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`
 
 /** `level`: the gain loudness levelling plays the track at (dB), when it's on for it.
- * `equalised`: the equaliser is on. `fromPlex`: the file comes straight from Plex. */
+ * `equalised`: the equaliser is on. */
 export function signalPath(
   item: QueueItem,
   out: Output,
   target: Target | null = null,
   level: number | null = null,
   equalised = false,
-  fromPlex = false,
 ): Step[] {
   const lossless = isLossless(item)
   const sent = rateSent(item, target)
@@ -104,10 +99,10 @@ export function signalPath(
   return [
     { name: 'Source', text: `${source}${lossless ? ' (lossless)' : ' (lossy)'}`, changed: false },
     target
-      ? { name: 'Plex', text: `Converted by Plekstender to ${describeTarget(target)}`, changed: true }
+      ? { name: 'Plex', text: `Converted by Plex to ${describeTarget(target)}`, changed: true }
       : {
           name: 'Plex',
-          text: `Direct play: the file as it is, ${fromPlex ? 'straight from Plex' : 'through Plekstender'}`,
+          text: 'Direct play: the file as it is, straight from Plex',
           changed: false,
         },
     { name: 'Browser', text: browser, changed: resampled || quieter, better: level !== null || equalised },

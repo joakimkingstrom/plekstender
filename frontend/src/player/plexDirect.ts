@@ -1,19 +1,22 @@
 import { api, unwrap } from '../api/client'
-import type { QueueItem } from '../api/player'
+import { playerId, type QueueItem } from '../api/player'
 
 /**
- * Playing straight from Plex, rather than through Plekstender: the Plex server's address that
- * answers from here, and a short-lived token for that server only (Plekstender makes it; the
- * person's own token never reaches the browser).
+ * The music comes straight from Plex, never through Plekstender: the Plex server's address
+ * that answers from here, and a short-lived token for that server only (Plekstender makes it;
+ * the person's own token never reaches the browser).
  *
- * Found once a server (and again after a few hours, before the token runs out): each of the
- * server's addresses is tried in turn, its own network's first. An address only counts if
- * Plex lets this page read from it (CORS), because the player's sound goes through Web Audio
- * (levelling, the equaliser), where audio from elsewhere without that plays as silence. On a
- * page served over https, only https addresses (plex.direct's) can be used.
+ * Found once a server (and again after a few hours, before the token runs out, or when a
+ * track from Plex fails): all of the server's addresses are tried at once, and the first in
+ * plex.tv's order that answers is used (its own network's before the rest). An address only
+ * counts if Plex lets this page read from it (CORS: Plex allows it on requests with a token),
+ * because the player's sound goes through Web Audio (levelling, the equaliser), where audio
+ * from elsewhere without that plays as silence. On a page served over https, only https
+ * addresses (plex.direct's, or one of your own) can be used.
  *
- * Where none answers, or a track from Plex fails to play, the player plays through Plekstender
- * as before, for the rest of the session.
+ * Files are played as they are, in byte ranges (seeking). What needs converting (the person's
+ * quality, or a format the browser can't play) Plex converts, to MP3: a stream with no length
+ * and no ranges, so it's started again from where it's moved to (`offset`).
  */
 
 type Direct = { serverId: number; base: string; token: string; at: number }
@@ -23,12 +26,11 @@ const FRESH_MS = 6 * 60 * 60 * 1000 // (Plex's short-lived tokens last two days)
 
 let found: Direct | null = null
 let finding: { serverId: number; promise: Promise<Direct | null> } | null = null
-const gaveUp = new Set<number>()
 
 async function answers(base: string, token: string): Promise<boolean> {
   try {
     // (The token in the address, as the audio has it: no header of its own, so no preflight.)
-    const resp = await fetch(`${base}/identity?X-Plex-Token=${encodeURIComponent(token)}`, {
+    const resp = await fetch(`${base}/library/sections?X-Plex-Token=${encodeURIComponent(token)}`, {
       mode: 'cors',
       credentials: 'omit',
       headers: { Accept: 'application/json' },
@@ -47,56 +49,83 @@ async function find(serverId: number): Promise<Direct | null> {
     )
     if (!token) return null
     const secure = location.protocol === 'https:'
-    for (const c of connections) {
-      const base = c.uri.replace(/\/+$/, '')
-      if (secure && !base.startsWith('https://')) continue
-      if (await answers(base, token)) return { serverId, base, token, at: Date.now() }
-    }
+    const bases = connections.map((c) => c.uri.replace(/\/+$/, '')).filter((b) => !secure || b.startsWith('https://'))
+    // All at once (one that doesn't answer takes the whole wait); the first in order that does.
+    const tries = bases.map((base) => answers(base, token))
+    for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, at: Date.now() }
   } catch {
-    // (Plekstender couldn't say: through it, as before)
+    // (Plekstender couldn't say)
   }
   return null
 }
 
-/** Looks for a way to Plex for this server (in the background; the player carries on through
- * Plekstender until it's found). */
+/** The way to Plex for this server: found once, then kept (until it's old, or `stale`). */
 export function prepareDirect(serverId: number): Promise<Direct | null> {
-  if (gaveUp.has(serverId)) return Promise.resolve(null)
   if (found?.serverId === serverId && Date.now() - found.at < FRESH_MS) return Promise.resolve(found)
   if (finding?.serverId === serverId) return finding.promise
   const promise = find(serverId).then((d) => {
     if (finding?.promise === promise) finding = null
-    if (!gaveUp.has(serverId) && d) found = d
+    if (d) found = d
     return d
   })
   finding = { serverId, promise }
   return promise
 }
 
-/** The track's file straight from Plex, when there's a way there and it's played as it is
- * (not converted); null: through Plekstender. */
-export function directUrl(serverId: number, item: QueueItem): string | null {
-  if (!found || found.serverId !== serverId || gaveUp.has(serverId) || !item.part) return null
-  if (Date.now() - found.at >= FRESH_MS) {
-    void prepareDirect(serverId) // (a fresh token for the tracks after this one)
-  }
-  return `${found.base}${item.part}?X-Plex-Token=${encodeURIComponent(found.token)}`
+/** Whether there's a way to Plex for this server now. */
+export function hasDirect(serverId: number): boolean {
+  return found?.serverId === serverId
 }
 
-/** Whether an address is one of Plex's (straight from Plex). */
-export function isDirect(src: string): boolean {
-  return Boolean(found && src.startsWith(`${found.base}/`))
+/** Where a track comes from: its file as it is, or (`target`: kbps) Plex's MP3 of it, from
+ * `offset` seconds. Null: no way to Plex (yet). */
+export function plexSource(serverId: number, item: QueueItem, target: number | null, offset = 0): string | null {
+  if (!found || found.serverId !== serverId) return null
+  if (Date.now() - found.at >= FRESH_MS) void prepareDirect(serverId) // (a fresh token, for the next)
+  const token = encodeURIComponent(found.token)
+  if (target === null) return item.part ? `${found.base}${item.part}?X-Plex-Token=${token}` : null
+  const session = `${playerId()}-${item.item_id}-${Math.round(offset)}`
+  const params = new URLSearchParams({
+    path: `/library/metadata/${item.rating_key}`,
+    mediaIndex: '0',
+    partIndex: '0',
+    protocol: 'http',
+    directPlay: '0',
+    directStream: '0',
+    hasMDE: '1',
+    musicBitrate: String(target),
+    session,
+    'X-Plex-Session-Identifier': session,
+    'X-Plex-Client-Identifier': `plekstender-${playerId()}`,
+    'X-Plex-Product': 'Plekstender',
+    'X-Plex-Platform': 'Chrome',
+  })
+  if (offset > 0) params.set('offset', String(Math.floor(offset)))
+  return `${found.base}/music/:/transcode/universal/start.mp3?${params}&X-Plex-Token=${token}`
 }
 
-/** A track from Plex wouldn't play: through Plekstender for this server, for the session. */
-export function giveUpDirect(serverId: number): void {
-  gaveUp.add(serverId)
-  if (found?.serverId === serverId) found = null
+/** Whether an address is one of Plex's conversions. */
+export function isConversion(src: string): boolean {
+  return src.includes('/music/:/transcode/universal/start')
+}
+
+/** Tells Plex a conversion isn't wanted any more (it would otherwise run on a while). */
+export function stopConversion(src: string): void {
+  if (!found || !isConversion(src) || !src.startsWith(`${found.base}/`)) return
+  const session = new URL(src).searchParams.get('session')
+  if (!session) return
+  const url = `${found.base}/music/:/transcode/universal/stop?session=${encodeURIComponent(session)}&X-Plex-Token=${encodeURIComponent(found.token)}`
+  void fetch(url, { mode: 'cors', credentials: 'omit' }).catch(() => undefined)
+}
+
+/** A track from Plex failed: the way there is looked for again (the token may have run out,
+ * or the address stopped answering). */
+export function staleDirect(serverId: number): void {
+  if (found?.serverId === serverId) found = { ...found, at: 0 }
 }
 
 /** For tests: forget what was found. */
 export function resetDirect(): void {
   found = null
   finding = null
-  gaveUp.clear()
 }

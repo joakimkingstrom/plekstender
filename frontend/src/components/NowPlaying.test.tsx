@@ -25,6 +25,7 @@ const item = (i: number) => ({
   peak: 1,
   start_ramp: [],
   end_ramp: [],
+  part: '/library/parts/300/1/file.flac',
 })
 let cover: Record<string, unknown> | null = null
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
@@ -35,9 +36,11 @@ beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: Request) => {
-      const url = new URL(input.url).pathname
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url).pathname
       if (url.endsWith('/timeline')) return new Response(null, { status: 204 })
+      // (The way to Plex, where the music comes from: one address, a token.)
+      if (url.endsWith('/player/direct')) return json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't' })
       if (url.endsWith('/lyrics'))
         return json({
           kind: 'synced',

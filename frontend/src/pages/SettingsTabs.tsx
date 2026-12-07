@@ -324,9 +324,9 @@ function Quality({ settings, put }: { settings: PlayerSettings; put: (patch: Par
     <Card title="Quality">
       <div className="space-y-4 text-sm">
         <p className="text-muted">
-          How tracks are sent to you. A file above the quality chosen is converted by Plekstender on its way (to AAC, or hi-res to CD
-          quality), and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE). Plekstender converts each track
-          once, a second or two&rsquo;s work, and keeps it for a while; Plex only hands over the file.
+          How tracks come to you, straight from your Plex server. A file above the quality chosen is converted by Plex on its way, to MP3 at
+          that bitrate, and so is a format this browser can&rsquo;t play (ALAC in Chrome, DSD, WavPack, APE): those come as MP3 at 320 kbps.
+          Plex converts as it plays, so moving within a converted track starts it again from there.
         </p>
         {(
           [

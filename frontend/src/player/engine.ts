@@ -13,7 +13,6 @@ import {
   sendTimeline,
   shuffleQueue,
   airplayBase,
-  streamUrl,
   type Queue,
   type QueueItem,
   type QueueSource,
@@ -23,7 +22,7 @@ import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } fro
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
-import { directUrl, giveUpDirect, isDirect, prepareDirect } from './plexDirect'
+import { hasDirect, plexSource, prepareDirect, staleDirect, stopConversion } from './plexDirect'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -189,15 +188,31 @@ export function current(): QueueItem | null {
 // --- the decks ----------------------------------------------------------------------------
 
 // `gain` is the deck's fade (0 to 1), under the volume.
-type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number }
+/** A deck: an audio element and the queue item on it. `offset`: where its stream starts in
+ * the track (Plex's conversions are started again from where they're moved to; files are
+ * read in ranges, from 0); `converted`: it's Plex's MP3 (no length, no seeking within it). */
+type Deck = { el: HTMLAudioElement; itemId: number | null; gain: number; offset: number; converted: boolean }
 let decks: [Deck, Deck] | null = null
 let live = 0 // which deck is playing
 
 function makeDeck(): Deck {
   const el = new Audio()
   el.preload = 'auto'
+  // (From Plex, which allows it, so the sound may go through Web Audio.)
+  el.crossOrigin = 'anonymous'
   el.setAttribute('x-webkit-airplay', 'allow') // (Safari: it can go to AirPlay)
-  return { el, itemId: null, gain: 1 }
+  return { el, itemId: null, gain: 1, offset: 0, converted: false }
+}
+
+/** Where a deck is in its track (seconds). */
+const timeOn = (d: Deck) => d.offset + d.el.currentTime
+
+/** Its track's length: the element's for a file; for Plex's MP3 (whose length the element
+ * doesn't know), the queue's. */
+function lengthOn(d: Deck): number {
+  if (!d.converted && Number.isFinite(d.el.duration)) return d.el.duration
+  const item = state.items.find((x) => x.item_id === d.itemId)
+  return item?.duration_ms ? item.duration_ms / 1000 : NaN
 }
 
 /** On one deck only: AirPlay (Safari) takes one audio element, so while it's on every song
@@ -241,13 +256,15 @@ function wire(deck: Deck, n: number) {
   const mine = () => n === live
   el.addEventListener('timeupdate', () => {
     if (!mine()) return
-    set({ position: el.currentTime })
-    if (Number.isFinite(el.duration) && el.duration - el.currentTime < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
-    maybeFade(el)
+    const at = timeOn(deck)
+    set({ position: at })
+    const length = lengthOn(deck)
+    if (Number.isFinite(length) && length - at < Math.max(PRELOAD_LEFT_S, fades.seconds + 20)) preloadNext()
+    maybeFade(deck)
     positionToMediaSession()
   })
   el.addEventListener('durationchange', () => {
-    if (mine() && Number.isFinite(el.duration)) set({ duration: el.duration })
+    if (mine() && !deck.converted && Number.isFinite(el.duration)) set({ duration: el.duration })
   })
   el.addEventListener('playing', () => {
     // (The Web Audio chain, made before anything was clicked, waits to be let go: as soon as
@@ -276,9 +293,9 @@ function wire(deck: Deck, n: number) {
   })
   el.addEventListener('error', () => {
     if (deck.itemId === null) return
-    // From Plex and it failed (Plex unreachable, the token run out): through Plekstender from
-    // now on, starting with this one (its retry below).
-    if (isDirect(el.src) && state.serverId !== null) giveUpDirect(state.serverId)
+    // (Plex unreachable, or the token run out: the way there is looked for again, for the
+    // retry below and the tracks after it.)
+    if (state.serverId !== null) staleDirect(state.serverId)
     if (mine()) void cantPlay()
     else deck.itemId = null // (the song loaded ahead failed: it's loaded again when it's its turn)
   })
@@ -288,7 +305,7 @@ function wire(deck: Deck, n: number) {
  * fill by it). Casting: the TV's last word, and the time since. */
 export function playingTime(): number {
   if (remote) return heard.t + (state.status === 'playing' ? (performance.now() - heard.at) / 1000 : 0)
-  return decks ? playing().el.currentTime : state.position
+  return decks ? timeOn(playing()) : state.position
 }
 
 // --- the sound on its way out: levelling, downmixing, karaoke's voice -------------------------
@@ -467,7 +484,7 @@ export function isCasting(): boolean {
  * here, paused: whoever stopped casting may be anywhere). */
 export async function setRemote(next: Remote | null): Promise<void> {
   const wasPlaying = state.status === 'playing' || state.status === 'loading'
-  const at = remote || !decks ? state.position : playing().el.currentTime
+  const at = remote || !decks ? state.position : timeOn(playing())
   if (next && decks) {
     dropFading()
     for (const d of decks)
@@ -609,7 +626,10 @@ function ticking(fn: () => void): () => void {
 function release(deck: Deck) {
   stopRamp(deck)
   deck.el.pause()
+  if (deck.el.src) stopConversion(deck.el.src)
   deck.el.removeAttribute('src')
+  deck.offset = 0
+  deck.converted = false
   deck.itemId = null
   deck.gain = 1
 }
@@ -622,13 +642,14 @@ function dropFading() {
 
 /** Near its end, the playing song fades into the next (if it's loaded and they aren't gapless
  * on an album). */
-function maybeFade(el: HTMLAudioElement) {
-  if (!fades.on || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(el.duration)) return
+function maybeFade(deck: Deck) {
+  const length = lengthOn(deck)
+  if (!fades.on || state.status !== 'playing' || state.repeat === 'one' || !Number.isFinite(length)) return
   const now = current()
   const next = state.items[state.index + 1]
   if (!now || !next || spare().itemId !== next.item_id) return
   const plan = fadePlan(now, next, fades)
-  if (!plan || el.duration - el.currentTime > plan.start) return
+  if (!plan || length - timeOn(deck) > plan.start) return
   void playIndex(state.index + 1, { fade: { out: plan.out, in: plan.in } })
 }
 
@@ -669,33 +690,40 @@ export function streamTarget(item: QueueItem): Target | null {
 let tv: { serverId: number; base: string } | null = null
 let tvWanted = false
 
-/** Where a deck gets a track from: its now-playing screen while AirPlay is on; else the file
- * straight from Plex, when there's a way there and it's played as it is (plexDirect.ts); else
- * through Plekstender. */
-function sourceFor(item: QueueItem): string {
+/** Where a deck gets a track from, from `at` seconds: its now-playing screen while AirPlay is
+ * on; else straight from Plex (plexDirect.ts): the file as it is, or Plex's MP3 of it. Null:
+ * no way to Plex. */
+function sourceFor(item: QueueItem, at = 0): { src: string; converted: boolean } | null {
   if (tv && tv.serverId === state.serverId)
-    return `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`
+    return { src: `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`, converted: false }
   const target = streamTarget(item)
-  if (!target) {
-    void prepareDirect(state.serverId!) // (found once; until then, through Plekstender)
-    const direct = directUrl(state.serverId!, item)
-    if (direct) return direct
+  const src = plexSource(state.serverId!, item, target, target === null ? 0 : at)
+  return src ? { src, converted: target !== null } : null
+}
+
+/** Starts a deck on a track, from `at` seconds: a file read from there, Plex's MP3 started
+ * there. False: there's no way to Plex. */
+function setSource(deck: Deck, item: QueueItem, at = 0): boolean {
+  const source = sourceFor(item, at)
+  if (deck.el.src) stopConversion(deck.el.src)
+  if (!source) return false
+  deck.converted = source.converted
+  deck.offset = source.converted ? at : 0
+  deck.el.src = source.src
+  if (!source.converted && at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+  return true
+}
+
+/** Moves a deck to `at` seconds in its track: a file by seeking, Plex's MP3 by starting it again
+ * from there (playing on if it was). */
+function seekDeck(deck: Deck, item: QueueItem, at: number) {
+  if (!deck.converted) {
+    deck.el.currentTime = at
+    return
   }
-  return streamUrl(state.serverId!, item.rating_key, target)
-}
-
-/** A deck's source. Straight from Plex, asked for as CORS (Plex allows it, or the probe would
- * have failed), so its sound may go through Web Audio. */
-function setSource(el: HTMLAudioElement, item: QueueItem) {
-  const src = sourceFor(item)
-  if (isDirect(src)) el.crossOrigin = 'anonymous'
-  else el.removeAttribute('crossorigin')
-  el.src = src
-}
-
-/** Whether what's playing comes straight from Plex (the signal path says so). */
-export function playingFromPlex(): boolean {
-  return Boolean(decks && isDirect(playing().el.src))
+  const was = !deck.el.paused
+  setSource(deck, item, at)
+  if (was) void deck.el.play().catch(() => undefined)
 }
 
 /** The playing track again, from where it is (its source has changed). */
@@ -704,10 +732,9 @@ function reloadPlaying() {
   if (!decks || !item) return
   const deck = playing()
   if (deck.itemId !== item.item_id) return
-  const at = deck.el.currentTime
+  const at = timeOn(deck)
   const was = !deck.el.paused
-  setSource(deck.el, item)
-  if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+  setSource(deck, item, at)
   if (was) void deck.el.play().catch(() => undefined)
 }
 
@@ -740,12 +767,11 @@ let ownPause = false
 
 function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
+    if (!setSource(deck, item, at)) return
     deck.itemId = item.item_id
-    setSource(deck.el, item)
     applyVolume() // (its own level)
-    if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
-  } else if (deck.el.readyState >= 1) {
-    deck.el.currentTime = at // (the same song again: from the start, or from `at`)
+  } else if (deck.el.readyState >= 1 || deck.converted) {
+    seekDeck(deck, item, at) // (the same song again: from the start, or from `at`)
   }
 }
 
@@ -773,6 +799,17 @@ async function playIndex(
       set({ status: 'paused', error: errorMessage(error) })
     }
     return
+  }
+  // The music comes from Plex: the way there first (once a session; quick after that).
+  if (state.serverId !== null && !hasDirect(state.serverId)) {
+    set({ status: 'loading' })
+    const serverId = state.serverId
+    if (!(await prepareDirect(serverId))) {
+      if (state.serverId === serverId)
+        set({ status: 'paused', error: 'Your Plex server can’t be reached from this browser, so nothing can play. Try again in a while.' })
+      return
+    }
+    if (state.serverId !== serverId || state.items[index]?.item_id !== item.item_id) return
   }
   const old = playing()
   // A fade: the song before goes on, fading out, on its deck, while this one comes in on the other.
@@ -843,8 +880,9 @@ async function cantPlay(): Promise<void> {
     retried.add(item.item_id)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
-    setSource(deck.el, item)
-    if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
+    await prepareDirect(state.serverId) // (looked for again: the token may have run out)
+    if (current()?.item_id !== item.item_id) return
+    setSource(deck, item, at)
     if (wasPlaying) void deck.el.play().catch(() => undefined)
     return
   }
@@ -853,7 +891,7 @@ async function cantPlay(): Promise<void> {
   if (failures >= MAX_FAILURES) {
     failures = 0
     playing().el.pause()
-    set({ status: 'paused', error: "Tracks can't be played right now: Plekstender or Plex may be down. Try again in a while." })
+    set({ status: 'paused', error: "Tracks can't be played right now: Plex may be down, or out of reach. Try again in a while." })
     return
   }
   set({ error: item ? `${item.title} couldn't be played: skipped.` : null })
@@ -1502,7 +1540,8 @@ export function seek(seconds: number) {
     heard = { t: to, at: performance.now() }
   } else {
     const deck = playing()
-    if (deck.itemId === current()?.item_id) deck.el.currentTime = to
+    const item = current()
+    if (item && deck.itemId === item.item_id) seekDeck(deck, item, to)
   }
   set({ position: to })
   timeline(state.status === 'playing' ? 'playing' : 'paused')

@@ -10,7 +10,7 @@ type TimelineState = Schemas['TimelineIn']['state']
 const PLAYER_KEY = 'plekstender-player-id'
 
 /** This browser's player id: Plex sees each browser as a player of its own. */
-function playerId(): string {
+export function playerId(): string {
   let id = localStorage.getItem(PLAYER_KEY)
   if (!id || !/^[A-Za-z0-9-]{8,64}$/.test(id)) {
     id = globalThis.crypto?.randomUUID?.() ?? `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
@@ -20,12 +20,6 @@ function playerId(): string {
 }
 
 const headers = () => ({ 'x-plekstender-player': playerId() })
-
-/** Where the audio element gets a track from (through Plekstender, with seeking): the file as
- * it is, or converted to `target` (the person's quality, or a format the browser can't play). */
-export function streamUrl(serverId: number, ratingKey: number, target: string | null = null): string {
-  return `/api/servers/${serverId}/player/tracks/${ratingKey}/stream?player=${encodeURIComponent(playerId())}${target ? `&t=${target}` : ''}`
-}
 
 /** Where an Apple TV gets the person's tracks as now-playing screens (a signed key, for 12
  * hours): {base}/{rating_key}.mp4. */

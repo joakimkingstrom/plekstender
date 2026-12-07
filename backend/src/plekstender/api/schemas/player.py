@@ -410,7 +410,8 @@ class DirectConnection(BaseModel):
 class PlexDirectOut(BaseModel):
     """What a player needs to play straight from Plex: the Plex server's addresses (on its own
     network first; not Plex's relay), and a short-lived token for that server only. The player
-    tries them, and plays through Plekstender when none answers (or the token's missing)."""
+    tries them all and plays from the first that answers; when none does (or the token's
+    missing), nothing plays: the music never comes through Plekstender."""
 
     connections: list[DirectConnection]
     token: str | None

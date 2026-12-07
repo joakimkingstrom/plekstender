@@ -2,9 +2,9 @@
 // (Served over https, as Plekstender usually is: only https addresses can be played from.)
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { QueueItem } from '../api/player'
-import { directUrl, giveUpDirect, isDirect, prepareDirect, resetDirect } from './plexDirect'
+import { hasDirect, isConversion, plexSource, prepareDirect, resetDirect, staleDirect, stopConversion } from './plexDirect'
 
-const item = { rating_key: 300, part: '/library/parts/300/1/file.flac' } as QueueItem
+const item = { item_id: 9, rating_key: 300, part: '/library/parts/300/1/file.flac' } as QueueItem
 let direct: unknown
 const asked: string[] = []
 
@@ -15,7 +15,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (request: Request | string) => {
       const url = new URL(typeof request === 'string' ? request : request.url)
-      asked.push(url.origin + url.pathname)
+      asked.push(url.origin + url.pathname + url.search)
       if (url.pathname.endsWith('/player/direct')) return Response.json(direct)
       if (url.hostname === 'gone.plex.direct') throw new TypeError('Failed to fetch')
       return Response.json({ MediaContainer: {} })
@@ -34,28 +34,55 @@ it('the first address that answers, with the short-lived token', async () => {
     ],
     token: 't-1',
   }
-  expect(directUrl(1, item)).toBeNull() // (not found yet)
+  expect(plexSource(1, item, null)).toBeNull() // (not found yet)
+  expect(hasDirect(1)).toBe(false)
   await prepareDirect(1)
-  const url = directUrl(1, item)!
-  expect(url).toBe('https://plex.example.com/library/parts/300/1/file.flac?X-Plex-Token=t-1')
-  expect(isDirect(url)).toBe(true)
-  expect(isDirect('/api/servers/1/player/tracks/300/stream')).toBe(false)
-  // Another server isn't this one; a track without its file's address, through Plekstender.
-  expect(directUrl(2, item)).toBeNull()
-  expect(directUrl(1, { ...item, part: null })).toBeNull()
+  expect(hasDirect(1)).toBe(true)
+  expect(plexSource(1, item, null)).toBe('https://plex.example.com/library/parts/300/1/file.flac?X-Plex-Token=t-1')
+  // Another server isn't this one; a track without its file's address can't be played as it is.
+  expect(plexSource(2, item, null)).toBeNull()
+  expect(plexSource(1, { ...item, part: null }, null)).toBeNull()
   expect(asked.some((a) => a.includes('10.0.0.2'))).toBe(false)
-  expect(asked).toContain('https://gone.plex.direct:32400/identity')
+  // (Tried with the token: Plex only lets a page elsewhere read what's asked with one.)
+  expect(asked).toContain('https://gone.plex.direct:32400/library/sections?X-Plex-Token=t-1')
   // Found once: not asked again.
   await prepareDirect(1)
-  expect(asked.filter((a) => a.endsWith('/player/direct'))).toHaveLength(1)
+  expect(asked.filter((a) => a.includes('/player/direct'))).toHaveLength(1)
 
-  // It failed: through Plekstender for the session.
-  giveUpDirect(1)
-  expect(directUrl(1, item)).toBeNull()
-  expect(await prepareDirect(1)).toBeNull()
+  // A track failed: looked for again (a fresh token) the next time it's needed.
+  staleDirect(1)
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-2' }
+  await prepareDirect(1)
+  expect(plexSource(1, item, null)).toContain('X-Plex-Token=t-2')
 })
 
-it('no token, or only http addresses on an https page: through Plekstender', async () => {
+it("Plex's MP3: the quality asked for, from where it's started, and stopped by its session", async () => {
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-1' }
+  await prepareDirect(1)
+  const src = plexSource(1, item, 192, 61.7)!
+  expect(isConversion(src)).toBe(true)
+  expect(isConversion(plexSource(1, item, null)!)).toBe(false)
+  const url = new URL(src)
+  expect(url.origin + url.pathname).toBe('https://plex.example.com/music/:/transcode/universal/start.mp3')
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    path: '/library/metadata/300',
+    musicBitrate: '192',
+    offset: '61',
+    directPlay: '0',
+    'X-Plex-Token': 't-1',
+  })
+  stopConversion(src)
+  const session = url.searchParams.get('session')!
+  expect(asked).toContain(
+    `https://plex.example.com/music/:/transcode/universal/stop?session=${encodeURIComponent(session)}&X-Plex-Token=t-1`,
+  )
+  // (A file isn't a conversion: nothing to stop.)
+  const before = asked.length
+  stopConversion(plexSource(1, item, null)!)
+  expect(asked).toHaveLength(before)
+})
+
+it('no token, or only http addresses on an https page: no way to Plex', async () => {
   direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: null }
   expect(await prepareDirect(1)).toBeNull()
   resetDirect()

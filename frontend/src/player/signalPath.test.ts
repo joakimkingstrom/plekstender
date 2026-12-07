@@ -28,7 +28,7 @@ const out = { sampleRate: 44100, channels: 2, volume: 1, muted: false }
 it('follows the music from the file to the speakers', () => {
   expect(signalPath(flac, out).map((s) => [s.name, s.text, s.changed])).toEqual([
     ['Source', 'FLAC · 16-bit · 44.1 kHz · 912 kbps (lossless)', false],
-    ['Plex', 'Direct play: the file as it is, through Plekstender', false],
+    ['Plex', 'Direct play: the file as it is, straight from Plex', false],
     ['Browser', 'Decoded at 44.1 kHz, as it is', false],
     ['Output', 'The system’s output · stereo · 44.1 kHz', false],
   ])
@@ -54,22 +54,20 @@ it('knows a lossy file', () => {
 
 it("grades what reaches the speakers, for the pill's colour", () => {
   const mp3 = { ...flac, codec: 'mp3', bitrate: 320, bit_depth: null }
-  // Green: a lossless file as it is (the volume doesn't count); FLAC made of it for a browser
-  // that can't play the file loses nothing.
+  // Green: a lossless file as it is (the volume doesn't count).
   expect(grade(flac, out)).toBe('best')
   expect(grade(flac, { ...out, volume: 0.5 })).toBe('best')
-  expect(grade({ ...flac, codec: 'alac' }, out, 'flac')).toBe('best')
   expect(grade(flac, { ...out, sampleRate: null })).toBe('best') // (the output's rate isn't known)
   // Blue, and only this: that, levelled.
   expect(grade(flac, out, null, true)).toBe('improved')
-  // Yellow: lossless, but resampled, or converted to a lower lossless form (levelled or not).
+  // Yellow: lossless, but resampled (levelled or not).
   expect(grade(flac, { ...out, sampleRate: 48000 })).toBe('good')
   expect(grade(flac, { ...out, sampleRate: 48000 }, null, true)).toBe('good')
-  expect(grade({ ...flac, sampling_rate: 96000, bit_depth: 24 }, out, 'cd44')).toBe('good')
-  // Orange: a lossy file, or one converted to lossy.
+  // Orange: a lossy file, or Plex's MP3 of any (a browser that can't play ALAC gets that too).
   expect(grade(mp3, out)).toBe('fair')
   expect(grade(mp3, out, null, true)).toBe('fair')
-  expect(grade(flac, out, 'aac256')).toBe('fair')
+  expect(grade(flac, out, 320)).toBe('fair')
+  expect(grade({ ...flac, codec: 'alac' }, out, 320)).toBe('fair')
   expect(Object.values(GRADE_PILL).filter((c) => c.includes('improved'))).toEqual(['border-grade-improved/50 bg-grade-improved/15'])
 })
 

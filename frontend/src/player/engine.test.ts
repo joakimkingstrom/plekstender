@@ -12,6 +12,7 @@ type Item = {
   title: string
   codec: string
   duration_ms: number
+  part?: string
   bit_depth?: number
   sampling_rate?: number
   gain?: number
@@ -19,7 +20,18 @@ type Item = {
 }
 
 const songs = (keys: number[], first = 500): Item[] =>
-  keys.map((k, i) => ({ item_id: first + i, rating_key: k, title: `Song ${k}`, codec: 'flac', duration_ms: 200_000 }))
+  keys.map((k, i) => ({
+    item_id: first + i,
+    rating_key: k,
+    title: `Song ${k}`,
+    codec: 'flac',
+    duration_ms: 200_000,
+    part: `/library/parts/${k}/1/file.flac`,
+  }))
+
+/** The Plex server the music comes from (the fake's). */
+const PLEX = 'https://plex.test:32400'
+const TOKEN = 'transient-abc'
 
 function queue(items: Item[], selected = items[0].item_id) {
   return {
@@ -86,6 +98,7 @@ beforeEach(() => {
   requests.length = 0
   answers.clear()
   unreachable.clear()
+  answers.set('/player/direct', { connections: [{ uri: PLEX, local: false }], token: TOKEN })
   vi.stubGlobal('fetch', fetchMock)
   const proto = HTMLMediaElement.prototype
   Object.defineProperty(proto, 'paused', {
@@ -145,7 +158,7 @@ it('plays an album, hands over to the next song, and tells Plex', async () => {
 
   // The song ends: the next one plays, and Plex hears the first one stopped at its end.
   const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
-  expect(el.src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  expect(el.src).toContain(`${PLEX}/library/parts/300/`)
   el.dispatchEvent(new Event('ended'))
   await flush()
   expect(playingSrc(e)).toBe(301)
@@ -190,30 +203,31 @@ it('repeats a song, and stops at the end of the queue (autoplay off)', async () 
   expect(e.getPlayerState()).toMatchObject({ status: 'paused', index: 1 })
 })
 
-it("converts a track the browser can't play, and follows the quality chosen", async () => {
+it("Plex converts a track the browser can't play to MP3, and follows the quality chosen", async () => {
   served = queue([
     ...songs([300]),
-    { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000 },
-    { item_id: 601, rating_key: 302, title: 'Hi-res', codec: 'flac', bit_depth: 24, sampling_rate: 96000, duration_ms: 1000 },
+    { item_id: 600, rating_key: 301, title: 'Lossless', codec: 'alac', duration_ms: 1000, part: '/library/parts/301/1/file.m4a' },
+    { item_id: 601, rating_key: 302, title: 'Hi-res', codec: 'flac', duration_ms: 1000, part: '/library/parts/302/1/file.flac' },
   ])
   const e = await engine()
   const { setQuality } = await import('./quality')
   await e.start(5, { kind: 'album', key: 200 })
+  await flush()
   const playingEl = () => (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
-  expect(playingEl().src).not.toContain('&t=') // (a FLAC this browser plays: as it is)
+  expect(playingEl().src).toContain(`${PLEX}/library/parts/300/`) // (a FLAC this browser plays: as it is)
   e.next()
   await flush()
-  // ALAC isn't skipped any more: it's converted to FLAC, lossless.
+  // ALAC isn't skipped: Plex converts it, to MP3 at 320.
   expect(playingSrc(e)).toBe(301)
   expect(e.getPlayerState().error).toBeNull()
-  expect(playingEl().src).toContain('/tracks/301/stream?player=')
-  expect(playingEl().src).toContain('&t=flac')
-  // CD quality: the hi-res FLAC comes down to 16-bit at 48 kHz's family (96 kHz: 48).
-  setQuality({ home: 'cd', mobile: 'cd' })
+  expect(playingEl().src).toContain(`${PLEX}/music/:/transcode/universal/start.mp3?`)
+  expect(playingEl().src).toContain('musicBitrate=320')
+  // A quality chosen: the FLAC comes as MP3 at that.
+  setQuality({ home: '192', mobile: '192' })
   e.next()
   await flush()
   expect(playingSrc(e)).toBe(302)
-  expect(playingEl().src).toContain('&t=cd48')
+  expect(playingEl().src).toContain('musicBitrate=192')
   setQuality({ home: 'original', mobile: 'original' })
 })
 
@@ -423,7 +437,7 @@ it('cuts straight over when skip fades are off', async () => {
   e.next()
   await flush()
   // The same deck plays the next song at once; nothing else is still sounding.
-  expect(first.src).toContain('/tracks/301/stream')
+  expect(first.src).toContain('/library/parts/301/')
   expect(elements().filter((x) => !x.paused)).toEqual([first])
 })
 
@@ -661,41 +675,67 @@ it('MOAR! adds after the playing song, and after the MOAR! songs before it', asy
   expect(e.getPlayerState().moar).toEqual([600, 601])
 })
 
-it('straight from Plex: the file as it is from the Plex address that answers; through Plekstender once one fails', async () => {
-  const PLEX = 'https://10-0-0-2.abc.plex.direct:32400'
-  served = queue(songs([300, 301, 302]).map((x) => ({ ...x, part: `/library/parts/${x.rating_key}/1/file.flac` })))
+it('straight from Plex: the first address that answers, the file as it is, Plex’s MP3 when asked for, and nothing without Plex', async () => {
+  const HOME = 'http://10.0.0.2:32400'
   answers.set('/player/direct', {
     connections: [
-      { uri: 'http://10.0.0.2:32400', local: true },
+      { uri: HOME, local: true },
       { uri: PLEX, local: false },
     ],
-    token: 'transient-abc',
+    token: TOKEN,
   })
-  answers.set('/identity', { MediaContainer: { machineIdentifier: 'home' } })
   unreachable.add('10.0.0.2:32400')
+  served = queue(songs([300, 301, 302]))
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
   await flush()
-  // The first through Plekstender (Plex not found yet); the next, loaded ahead, from Plex.
-  const els = e.deckElements()
-  const srcs = () => els.map((el) => el.src)
-  const fromPlex = `${PLEX}/library/parts/301/1/file.flac?X-Plex-Token=transient-abc`
-  await e.next()
-  await flush()
-  expect(srcs()).toContain(fromPlex)
-  const el = els.find((x) => x.src === fromPlex)!
+  const el = e.deckElements().find((x) => x.src.includes('/library/parts/300/'))!
+  expect(el.src).toBe(`${PLEX}/library/parts/300/1/file.flac?X-Plex-Token=${TOKEN}`)
   expect(el.crossOrigin).toBe('anonymous')
-  expect(e.playingFromPlex()).toBe(true)
-  // (The first address didn't answer; the next did.)
-  expect(requests.filter((r) => r.path === '/identity')).toHaveLength(1)
+  // (Never through Plekstender.)
+  expect(requests.some((r) => r.path.includes('/stream'))).toBe(false)
+})
 
-  // It fails: through Plekstender, this one again and all after it.
-  el.dispatchEvent(new Event('error'))
+it('Plex’s MP3: started again where it’s moved to, its time counted from there, and stopped when it’s left', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  ;(await import('./quality')).setQuality({ home: '128', mobile: '128' })
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
   await flush()
-  expect(el.src).toContain('/api/servers/5/player/tracks/301/stream')
-  expect(el.hasAttribute('crossorigin')).toBe(false)
-  expect(e.playingFromPlex()).toBe(false)
+  await flush()
+  const el = e.deckElements().find((x) => x.src.includes('/transcode/universal/start.mp3'))!
+  const url = new URL(el.src)
+  expect(url.origin).toBe(PLEX)
+  expect(url.searchParams.get('path')).toBe('/library/metadata/300')
+  expect(url.searchParams.get('musicBitrate')).toBe('128')
+  expect(url.searchParams.get('offset')).toBeNull()
+  // (No length of its own: the queue's.)
+  expect(e.getPlayerState().duration).toBe(200)
+
+  e.seek(60)
+  await flush()
+  const moved = new URL(el.src)
+  expect(moved.searchParams.get('offset')).toBe('60')
+  expect(moved.searchParams.get('session')).not.toBe(url.searchParams.get('session'))
+  el.currentTime = 5
+  el.dispatchEvent(new Event('timeupdate'))
+  expect(e.getPlayerState().position).toBe(65)
+  // (The one before was stopped.)
+  const stops = requests.filter((r) => r.path.endsWith('/transcode/universal/stop'))
+  expect(stops.map((r) => new URLSearchParams(r.search).get('session'))).toEqual([url.searchParams.get('session')])
+})
+
+it('nothing plays when Plex can’t be reached from here, and says so', async () => {
+  unreachable.add('plex.test:32400')
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  await flush()
+  expect(e.getPlayerState().status).toBe('paused')
+  expect(e.getPlayerState().error).toMatch(/Plex server can’t be reached/)
+  expect(e.deckElements().every((x) => !x.src)).toBe(true)
 })
 
 it('a DJ on what plays: its tracks go in after each of yours as it starts, not after its own', async () => {
@@ -873,7 +913,7 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
   const e = await engine()
   await e.start(5, { kind: 'album', key: 200 })
   const deck = () => e.playingElement()
-  expect(deck().src).toContain('/api/servers/5/player/tracks/300/stream?player=')
+  expect(deck().src).toContain(`${PLEX}/library/parts/300/`)
   await e.setAirPlayScreen(true)
   await flush()
   // A lossless file (FLAC): the screen with its sound as ALAC.
@@ -884,13 +924,31 @@ it('plays each track as its now-playing screen while on AirPlay, from where it w
   expect(deck().src).toBe('http://music.local/api/cast/tv/KEY/301.mp4?l=1')
   // Off again: the stream, as before.
   await e.setAirPlayScreen(false)
-  expect(deck().src).toContain('/api/servers/5/player/tracks/301/stream?player=')
+  expect(deck().src).toContain(`${PLEX}/library/parts/301/`)
 })
 
 it('levels loudness by the volume where there is no Web Audio: down, never up past full', async () => {
   served = queue([
-    { item_id: 600, rating_key: 300, title: 'Loud', codec: 'flac', duration_ms: 1000, gain: -6.0206, peak: 1 },
-    { item_id: 601, rating_key: 301, title: 'Quiet', codec: 'flac', duration_ms: 1000, gain: 6, peak: 0.5 },
+    {
+      item_id: 600,
+      rating_key: 300,
+      title: 'Loud',
+      codec: 'flac',
+      duration_ms: 1000,
+      gain: -6.0206,
+      peak: 1,
+      part: '/library/parts/300/1/file',
+    },
+    {
+      item_id: 601,
+      rating_key: 301,
+      title: 'Quiet',
+      codec: 'flac',
+      duration_ms: 1000,
+      gain: 6,
+      peak: 0.5,
+      part: '/library/parts/301/1/file',
+    },
   ])
   const e = await engine()
   e.setFades({ on: false, seconds: 15, onSkip: false }) // (no fade in to wait for)

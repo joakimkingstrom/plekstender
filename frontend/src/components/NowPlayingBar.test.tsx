@@ -25,6 +25,7 @@ const item = {
   peak: 1,
   start_ramp: [],
   end_ramp: [],
+  part: '/library/parts/300/1/file.flac',
 }
 
 beforeEach(() => {
@@ -32,20 +33,23 @@ beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: Request) =>
-      input.url.endsWith('/timeline')
+    vi.fn(async (input: Request | string) =>
+      (typeof input === 'string' ? input : input.url).endsWith('/timeline')
         ? new Response(null, { status: 204 })
-        : new Response(
-            JSON.stringify({
-              queue_id: 77,
-              version: 1,
-              selected_item_id: 500,
-              total: 3,
-              shuffled: false,
-              items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Karma Police' }],
-            }),
-            { headers: { 'content-type': 'application/json' } },
-          ),
+        : // (The way to Plex, where the music comes from: one address, a token.)
+          (typeof input === 'string' ? input : input.url).endsWith('/player/direct')
+          ? Response.json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't' })
+          : new Response(
+              JSON.stringify({
+                queue_id: 77,
+                version: 1,
+                selected_item_id: 500,
+                total: 3,
+                shuffled: false,
+                items: [item, { ...item, item_id: 501, rating_key: 301, title: 'Karma Police' }],
+              }),
+              { headers: { 'content-type': 'application/json' } },
+            ),
     ),
   )
   HTMLMediaElement.prototype.play = vi.fn(function (this: HTMLMediaElement) {
@@ -100,7 +104,7 @@ it('shows nothing until something plays, then the track, its controls and the qu
   // The format: a click shows the signal path.
   fireEvent.click(screen.getByRole('button', { name: 'FLAC 16/44.1' }))
   const path = screen.getByRole('dialog', { name: 'Signal path' })
-  expect(path).toHaveTextContent('Direct play: the file as it is, through Plekstender')
+  expect(path).toHaveTextContent('Direct play: the file as it is, straight from Plex')
   expect(path).toHaveTextContent('FLAC · 16-bit · 44.1 kHz')
   fireEvent.keyDown(document, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Signal path' })).not.toBeInTheDocument()

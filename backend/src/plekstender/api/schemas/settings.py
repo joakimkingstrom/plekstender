@@ -9,7 +9,6 @@ from typing import Literal
 from pydantic import BaseModel, Field, model_validator
 
 from plekstender.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
-from plekstender.player.transcode import Quality
 
 
 class GameSettings(BaseModel):
@@ -130,6 +129,10 @@ class BackgroundCover(BaseModel):
     artist_rating_key: int | None = None
 
 
+PlayQuality = Literal["original", "320", "256", "192", "128", "96"]
+"""What the player has Plex send: the file as it is, or Plex's MP3 at a bitrate."""
+
+
 class PlayerSettings(BaseModel):
     """The player's settings (Settings → Player), per account."""
 
@@ -219,12 +222,12 @@ class PlayerSettings(BaseModel):
         default="artist",
         description="MOAR!: another song by the playing artist, or one that sounds like it.",
     )
-    quality: Quality = Field(
+    quality: PlayQuality = Field(
         default="original",
-        description="How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC "
-        "16-bit), or AAC at a bitrate. Higher files are converted.",
+        description="How Plex sends tracks, on Wi-Fi or a wire: as the file is, or converted to "
+        "MP3 at a bitrate (files above it, and any the browser can't play).",
     )
-    quality_mobile: Quality = Field(
+    quality_mobile: PlayQuality = Field(
         default="original",
         description="The same on mobile data (where the browser says so: Chrome on Android; "
         "elsewhere `quality` is used).",
