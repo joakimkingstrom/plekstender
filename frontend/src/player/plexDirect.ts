@@ -14,6 +14,10 @@ import { playerId, type QueueItem } from '../api/player'
  * from elsewhere without that plays as silence. On a page served over https, only https
  * addresses (plex.direct's, or one of your own) can be used.
  *
+ * In the desktop app, when Plekstender can't say (it's away), the app does: signed in to Plex
+ * itself, it finds the same server (the one Plekstender last said, kept here) and makes the
+ * short-lived token itself (the bridge's `plexDirect`, version 4).
+ *
  * Files are played as they are, in byte ranges (seeking). What needs converting (the person's
  * quality, or a format the browser can't play) Plex converts, to MP3: a stream with no length
  * and no ranges, so it's started again from where it's moved to (`offset`).
@@ -45,19 +49,70 @@ async function answers(base: string, token: string): Promise<boolean> {
   }
 }
 
+/** A way to Plex: the server's addresses and a short-lived token, as Plekstender (or the app)
+ * gives it. */
+type Way = { connections: { uri: string }[]; token: string | null; client: string; machine: string }
+
+/** Which Plex server a server of Plekstender's is, and the player's Plex name there: kept from
+ * Plekstender's last answer, for when the app finds the way itself. */
+const knownKey = (serverId: number) => `plekstender-plex-${serverId}`
+
+function known(serverId: number): { machine: string; client: string } | null {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(knownKey(serverId)) ?? 'null')
+    const k = kept as { machine?: unknown; client?: unknown } | null
+    return k && typeof k.machine === 'string' && typeof k.client === 'string' ? { machine: k.machine, client: k.client } : null
+  } catch {
+    return null
+  }
+}
+
+async function fromPlekstender(serverId: number): Promise<Way | null> {
+  try {
+    const way = await unwrap(api.POST('/api/servers/{server_id}/player/direct', { params: { path: { server_id: serverId } } }))
+    if (way.machine) {
+      try {
+        localStorage.setItem(knownKey(serverId), JSON.stringify({ machine: way.machine, client: way.client }))
+      } catch {
+        // (Not kept: the app can't stand in for Plekstender here.)
+      }
+    }
+    return way.token ? way : null
+  } catch {
+    return null // (Plekstender couldn't say)
+  }
+}
+
+type AppWay = { connections: { uri: string; local: boolean }[]; token: string; client: string }
+type AppBridge = { version: number; plexDirect?: (machine: string) => Promise<AppWay | null> }
+
+/** The desktop app's way to the same Plex server, when it's signed in to Plex (bridge 4). */
+async function fromApp(serverId: number): Promise<Way | null> {
+  const app = (window as { plekstender?: { native?: AppBridge } }).plekstender?.native
+  const k = known(serverId)
+  if (!k || !app || app.version < 4 || typeof app.plexDirect !== 'function') return null
+  try {
+    const way = await app.plexDirect(k.machine)
+    // (As the same Plex player as before: Plekstender's name for it.)
+    return way ? { connections: way.connections, token: way.token, client: k.client, machine: k.machine } : null
+  } catch {
+    return null
+  }
+}
+
 async function find(serverId: number): Promise<Direct | null> {
   try {
-    const { connections, token, client, machine } = await unwrap(
-      api.POST('/api/servers/{server_id}/player/direct', { params: { path: { server_id: serverId } } }),
-    )
-    if (!token) return null
+    const way = (await fromPlekstender(serverId)) ?? (await fromApp(serverId))
+    if (!way?.token) return null
+    const { connections, client, machine } = way
+    const token = way.token
     const secure = location.protocol === 'https:'
     const bases = connections.map((c) => c.uri.replace(/\/+$/, '')).filter((b) => !secure || b.startsWith('https://'))
     // All at once (one that doesn't answer takes the whole wait); the first in order that does.
     const tries = bases.map((base) => answers(base, token))
     for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, client, machine, at: Date.now() }
   } catch {
-    // (Plekstender couldn't say)
+    // (No way found)
   }
   return null
 }

@@ -23,7 +23,63 @@ beforeEach(() => {
   )
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  delete (window as { plekstender?: unknown }).plekstender
+  localStorage.clear()
+})
+
+/** The desktop app's bridge, signed in to Plex: what it was asked, and its way. */
+function inTheApp(version = 4) {
+  const machines: string[] = []
+  const native = {
+    version,
+    plexDirect: vi.fn(async (machine: string) => {
+      machines.push(machine)
+      return { connections: [{ uri: 'https://plex.example.com', local: false }], token: 'from-app', client: 'app-client' }
+    }),
+  }
+  ;(window as { plekstender?: unknown }).plekstender = { native }
+  return { machines, native }
+}
+
+it('in the app, Plex straight from the app when Plekstender can’t say: the same server, as the same player', async () => {
+  const app = inTheApp()
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-1', client: 'srv', machine: 'machine-a' }
+  await prepareDirect(1)
+  expect(app.machines).toEqual([]) // (Plekstender said: the app isn't asked)
+  expect(plexSource(1, item, null)).toContain('X-Plex-Token=t-1')
+
+  // Plekstender's away now.
+  staleDirect(1)
+  direct = { detail: 'Bad gateway' }
+  vi.mocked(fetch).mockImplementation(async (request: Request | string | URL) => {
+    const url = new URL(typeof request === 'string' ? request : 'url' in request ? request.url : request.href)
+    asked.push(url.origin + url.pathname + url.search)
+    if (url.pathname.endsWith('/player/direct')) throw new TypeError('Failed to fetch')
+    return Response.json({ MediaContainer: {} })
+  })
+  await prepareDirect(1)
+  expect(app.machines).toEqual(['machine-a'])
+  expect(plexSource(1, item, null)).toBe('https://plex.example.com/library/parts/300/1/file.flac?X-Plex-Token=from-app')
+  // (Plekstender's name for the player, so its play queues stay its own.)
+  expect(new URL(plexSource(1, item, 192)!).searchParams.get('X-Plex-Client-Identifier')).toMatch(/^srv-/)
+})
+
+it('not when the app doesn’t know which Plex server, or is too old to say', async () => {
+  vi.mocked(fetch).mockImplementation(async () => {
+    throw new TypeError('Failed to fetch')
+  })
+  const app = inTheApp()
+  expect(await prepareDirect(1)).toBeNull() // (Plekstender never said which)
+  expect(app.machines).toEqual([])
+
+  localStorage.setItem('plekstender-plex-1', JSON.stringify({ machine: 'machine-a', client: 'srv' }))
+  const old = inTheApp(3)
+  resetDirect()
+  expect(await prepareDirect(1)).toBeNull()
+  expect(old.machines).toEqual([])
+})
 
 it('the first address that answers, with the short-lived token', async () => {
   direct = {
