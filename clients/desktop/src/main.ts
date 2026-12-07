@@ -1,8 +1,9 @@
 /**
- * Plekstender for desktop: a window showing Play from your own server (so the app and the
- * server are always the same version), plus what a browser can't do: shortcuts that work when
- * the app isn't in front, notifications, the tray, and music that keeps playing when the
- * window's closed.
+ * Plekstender for desktop: a window showing Play, plus what a browser can't do: shortcuts that
+ * work when the app isn't in front, notifications, the tray, and music that keeps playing when
+ * the window's closed. Play is the app's own copy while your server's API is the one it was
+ * built for (bundled.ts), with the server's API reached through the app; otherwise the server's
+ * own Play.
  */
 import {
   app,
@@ -14,6 +15,7 @@ import {
   nativeImage,
   net,
   Notification,
+  protocol,
   screen,
   session,
   shell,
@@ -24,8 +26,23 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
+import {
+  BUNDLED,
+  bundledFile,
+  forwardHeaders,
+  isApi,
+  NO_BODY,
+  onBundled,
+  readBundle,
+  refused,
+  returnedHeaders,
+  SCHEME,
+  whichPlay,
+  type Bundle,
+} from './bundled'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
 import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
 import { recordKey } from './keys'
@@ -43,6 +60,11 @@ const TRAY_ICON = join(__dirname, '..', 'build', 'tray.png')
 const CONNECT = join(__dirname, 'connect', 'index.html')
 const SETTINGS_SCREEN = join(__dirname, 'settings-screen', 'index.html')
 const settingsFile = () => join(app.getPath('userData'), 'settings.json')
+/** The app's own copy of Play: in its resources once packed; beside dist/ (npm run play) when
+ * run from its folder. */
+const PLAY_DIR = () => (app.isPackaged ? join(process.resourcesPath, 'play') : join(__dirname, '..', 'play'))
+/** How long the server's answer on which Play to show is kept (Play's page asks again after). */
+const CHOICE_MS = 30_000
 
 let settings: Settings
 let win: BrowserWindow | null = null
@@ -69,6 +91,15 @@ let release: Release | null = null
  * in a window). */
 let tvWin: BrowserWindow | null = null
 let tvOn: number | null = null
+/** The app's own Play (null: built without it). */
+let bundle: Bundle | null = null
+/** Which Play the server's last answer said to show ('unreachable': it didn't answer). */
+let chosen: { server: string; which: 'app' | 'server' | 'unreachable'; at: number } | null = null
+
+// The app's own Play is at app://play: a secure origin of its own, with fetch and streams.
+protocol.registerSchemesAsPrivileged([
+  { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
+])
 
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
@@ -81,13 +112,15 @@ app.userAgentFallback = `${app.userAgentFallback} PlekstenderDesktop/${app.getVe
 
 void app.whenReady().then(() => {
   settings = loadSettings(settingsFile())
+  bundle = readBundle(PLAY_DIR())
+  protocol.handle(SCHEME, servePlay)
   guardPermissions()
   createWindow()
   createTray()
   watchDisplays()
   setAppMenu()
   registerShortcuts()
-  open()
+  void open()
   startUpdates()
 })
 
@@ -145,13 +178,92 @@ function createWindow() {
   })
 }
 
-/** Your server's Play, or the connect screen if there's no server yet. */
-function open() {
+/** Play (the app's or your server's), or the connect screen if there's no server yet. */
+async function open() {
   if (!win) return
-  if (!settings.server) return showConnect(null)
+  const server = settings.server
+  if (!server) return showConnect(null)
   now = null
   closeTv() // (another server's, say)
-  void win.loadURL(`${settings.server}/play`).catch(() => undefined)
+  // (Not answering: the server's address, which fails into the connect screen with why.)
+  const which = await choose(server, true)
+  if (!win || settings.server !== server) return
+  void win.loadURL(which === 'app' ? `${BUNDLED}/play` : `${server}/play`).catch(() => undefined)
+}
+
+/** Which Play to show with `server`: asked of it (its API's fingerprint), or as it said lately. */
+async function choose(server: string, fresh: boolean): Promise<'app' | 'server' | 'unreachable'> {
+  if (!fresh && chosen?.server === server && Date.now() - chosen.at < CHOICE_MS) return chosen.which
+  let which: 'app' | 'server' | 'unreachable'
+  try {
+    const health = await checkServer(server, (url) =>
+      net.fetch(url, { bypassCustomProtocolHandlers: true, signal: AbortSignal.timeout(8000) }),
+    )
+    which = whichPlay(bundle, health.api)
+  } catch {
+    which = 'unreachable'
+  }
+  chosen = { server, which, at: Date.now() }
+  return which
+}
+
+/** Where the Play being shown is: the app's (app://play) or your server. */
+function playOrigin(): string | null {
+  if (win && onBundled(win.webContents.getURL())) return BUNDLED
+  return settings.server
+}
+
+/** Whether `url` is Play's: on your server, or the app's own. */
+function ours(url: string): boolean {
+  return onBundled(url) || Boolean(settings.server && onServer(url, settings.server))
+}
+
+// --- the app's own Play (app://play) ------------------------------------------------------
+
+/** app://play: Play's files from the app's copy, and /api from your server. */
+async function servePlay(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const server = settings.server
+  if (!onBundled(request.url)) return new Response(null, { status: 404 })
+  if (isApi(url.pathname)) {
+    if (!server || refused(request.method, request.headers.get('origin'))) return new Response(null, { status: 403 })
+    return forward(request, `${server}${url.pathname}${url.search}`, server)
+  }
+  const found = bundle ? bundledFile(bundle.dir, url.pathname) : null
+  if (!found) return new Response(null, { status: 404 })
+  // Play's page, loaded again: the server may have been updated since. When its API isn't the
+  // one this copy was built for any more, its own Play. (Not answering: this one, which waits.)
+  if (found.page && server && (await choose(server, false)) === 'server')
+    return Response.redirect(`${server}${url.pathname}${url.search}`, 302)
+  try {
+    return new Response(await readFile(found.file), { headers: { 'content-type': found.type, 'cache-control': 'no-cache' } })
+  } catch {
+    return new Response(null, { status: 404 })
+  }
+}
+
+/** A request of Play's sent on to your server, as though Play were there: with the app's
+ * cookies for it (its sign-in), and those it sets kept by the app. Not answering: the request
+ * fails, as it would on the server's own page. */
+async function forward(request: Request, target: string, server: string): Promise<Response> {
+  const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body
+  try {
+    const answer = await net.fetch(target, {
+      method: request.method,
+      headers: forwardHeaders(request.headers, server),
+      body,
+      duplex: 'half',
+      credentials: 'include',
+      bypassCustomProtocolHandlers: true,
+    } as RequestInit & { bypassCustomProtocolHandlers: boolean })
+    return new Response(NO_BODY.has(answer.status) ? null : answer.body, {
+      status: answer.status,
+      statusText: answer.statusText,
+      headers: returnedHeaders(answer.headers),
+    })
+  } catch {
+    return Response.error()
+  }
 }
 
 function showConnect(why: string | null) {
@@ -204,20 +316,18 @@ function followHistory(w: BrowserWindow) {
   const contents = w.webContents
   const tell = () => {
     const history = historyNow()
-    if (history && settings.server && onServer(contents.getURL(), settings.server)) contents.send(CHANNEL.history, history)
+    if (history && ours(contents.getURL())) contents.send(CHANNEL.history, history)
   }
   contents.on('did-start-navigation', (details) => {
     if (details.isMainFrame && !details.isSameDocument) handled = new Set()
   })
   contents.on('did-navigate', () => {
     const nav = contents.navigationHistory
-    const server = settings.server
     if (
-      server &&
       shouldClearHistory(
         nav.getAllEntries().map((e) => e.url),
         contents.getURL(),
-        (url) => onServer(url, server),
+        ours,
       )
     )
       nav.clear()
@@ -239,7 +349,7 @@ function go(where: 'back' | 'forward' | null) {
 /** The menu's Reload: Play reloads keeping the music going, once it's said it can. */
 function reload(fully: boolean) {
   if (!win) return
-  const onPlay = Boolean(settings.server && onServer(win.webContents.getURL(), settings.server))
+  const onPlay = ours(win.webContents.getURL())
   const how = reloadAction(onPlay && handled.has('reload'), fully)
   if (how === 'play') send({ kind: 'reload', fully })
   else if (how === 'reload-ignoring-cache') win.webContents.reloadIgnoringCache()
@@ -258,14 +368,13 @@ app.on('web-contents-created', (_e, contents) => {
       openTv('auto')
       return { action: 'deny' }
     }
-    if (settings.server && onServer(url, settings.server))
-      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
+    if (ours(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
     if (opensOutside(url)) void shell.openExternal(url)
     return { action: 'deny' }
   })
   contents.on('will-navigate', (e, url) => {
     if (url.startsWith('file:') && contents === win?.webContents) return
-    if (settings.server && onServer(url, settings.server)) return
+    if (ours(url)) return
     // (A server from before the app signed in in the browser takes the window to Plex.)
     if (isPlexSignIn(url)) return
     e.preventDefault()
@@ -277,7 +386,7 @@ app.on('web-contents-created', (_e, contents) => {
 function guardPermissions() {
   const allowed = new Set(['fullscreen', 'clipboard-sanitized-write', 'media', 'speaker-selection'])
   session.defaultSession.setPermissionRequestHandler((contents, permission, done) => {
-    done(Boolean(settings.server && onServer(contents.getURL(), settings.server) && allowed.has(permission)))
+    done(ours(contents.getURL()) && allowed.has(permission))
   })
 }
 
@@ -285,8 +394,7 @@ function guardPermissions() {
 
 const fromConnect = (e: IpcMainEvent | IpcMainInvokeEvent) =>
   e.sender === win?.webContents && (e.senderFrame?.url ?? '').startsWith('file:')
-const fromServer = (e: IpcMainEvent | IpcMainInvokeEvent) =>
-  e.sender === win?.webContents && Boolean(settings.server && onServer(e.senderFrame?.url ?? '', settings.server))
+const fromServer = (e: IpcMainEvent | IpcMainInvokeEvent) => e.sender === win?.webContents && ours(e.senderFrame?.url ?? '')
 
 ipcMain.handle(CHANNEL.connectInfo, (e) => (fromConnect(e) ? { server: settings.server, problem, app: app.getVersion() } : null))
 
@@ -298,7 +406,7 @@ ipcMain.handle(CHANNEL.connect, async (e, typed: unknown) => {
     settings.server = origin
     save()
     problem = null
-    open()
+    void open()
     return null
   } catch (error) {
     return error instanceof Error ? error.message : String(error)
@@ -322,15 +430,16 @@ ipcMain.on(CHANNEL.nowPlaying, (e, sent: unknown) => {
 
 /** Ask Play to do something (a shortcut, the tray, the menu). */
 function send(command: Command) {
-  if (!win || !settings.server || !onServer(win.webContents.getURL(), settings.server)) return
+  if (!win || !ours(win.webContents.getURL())) return
   win.webContents.send(CHANNEL.command, command)
 }
 
 async function showNotice(notice: Notice) {
   if (!Notification.isSupported()) return
   let icon: Electron.NativeImage | undefined
-  // The cover, fetched as the window would (signed in), when it's from your server.
-  if (notice.cover && settings.server && onServer(notice.cover, settings.server) && win) {
+  // The cover, fetched as the window would (signed in), when it's from your server (or through
+  // the app's Play, which sends it on there).
+  if (notice.cover && ours(notice.cover) && win) {
     try {
       const response = await win.webContents.session.fetch(notice.cover)
       if (response.ok) icon = nativeImage.createFromBuffer(Buffer.from(await response.arrayBuffer()))
@@ -556,7 +665,7 @@ function openTv(where: 'auto' | 'window' | number) {
     if (to) placeTv(to.id)
     setAppMenu()
   })
-  void w.loadURL(`${settings.server}/tv`).catch(() => undefined)
+  void w.loadURL(`${playOrigin() ?? settings.server}/tv`).catch(() => undefined)
 }
 
 /** The TV window full screen on a display (out of full screen first, if it's on another). */

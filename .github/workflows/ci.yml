@@ -89,7 +89,9 @@ jobs:
           APP_SECRET_KEY: ci-only-secret-ci-only-secret-0123456789
         run: |
           npm run gen:api
-          git diff --exit-code src/api/schema.d.ts
+          # (And the API's fingerprint, beside the built Play: the desktop app uses its own copy
+          # of Play only with a server whose API has the same one.)
+          git diff --exit-code src/api/schema.d.ts public/api-version.json
 
   # Beside the tests, not after them: it only checks that the image builds (nothing is
   # pushed from here), and waiting for the tests added its time to every run.

@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi import FastAPI
 
+from plekstender.api.fingerprint import fingerprint
 from tests.fakes import CSRF, FakePlex, client_for, sign_in
 
 pytestmark = pytest.mark.db
@@ -170,6 +171,14 @@ async def test_csrf_and_logout(app: FastAPI, plex: FakePlex) -> None:
     assert (await client.get("/api/auth/me")).status_code == 401
 
 
+def test_the_api_fingerprint_is_the_apis_not_the_releases() -> None:
+    schema = {"openapi": "3.1.0", "info": {"version": "1.0.0"}, "paths": {"/api/a": {}}}
+    same = fingerprint(schema | {"info": {"version": "1.1.0", "title": "Plekstender"}})
+    assert fingerprint(schema) == same
+    assert len(same) == 16
+    assert fingerprint(schema | {"paths": {"/api/a": {}, "/api/b": {}}}) != same
+
+
 async def test_unauthenticated_and_health(app: FastAPI) -> None:
     client = client_for(app)
     assert (await client.get("/api/servers")).status_code == 401
@@ -181,6 +190,7 @@ async def test_unauthenticated_and_health(app: FastAPI) -> None:
     assert body["database"] is True
     assert body["worker"]["healthy"] is False  # no worker in tests
     assert body["version"] and "commit" in body
+    assert body["api"] == fingerprint(app.openapi())
     assert health.headers["cache-control"] == "no-store"
     assert health.headers["x-content-type-options"] == "nosniff"
 

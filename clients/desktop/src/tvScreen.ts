@@ -8,6 +8,7 @@
  * isn't Play's: when it opens and there is one, and when one is added while it's open (the
  * Apple TV joining). Only what can be decided without Electron is here, so it can be tested.
  */
+import { onBundled } from './bundled'
 
 /** A display, as Electron describes it (the parts used here). */
 export type Display = { id: number; label: string; internal: boolean }
@@ -15,12 +16,12 @@ export type Display = { id: number; label: string; internal: boolean }
 /** System Settings → Displays, where an AirPlay display is added (macOS 13 and later). */
 export const AIRPLAY_SETTINGS = 'x-apple.systempreferences:com.apple.Displays-Settings.extension'
 
-/** Whether `url` is Play's TV window on your server. */
+/** Whether `url` is Play's TV window: on your server, or the app's own Play's. */
 export function isTvPage(url: string, server: string | null): boolean {
   if (!server) return false
   try {
     const u = new URL(url)
-    return u.origin === server && u.pathname.replace(/\/+$/, '') === '/tv'
+    return (u.origin === server || onBundled(url)) && u.pathname.replace(/\/+$/, '') === '/tv'
   } catch {
     return false
   }

@@ -12,6 +12,9 @@ describe('the TV window on a TV', () => {
     expect(isTvPage('https://music.example.com/play', 'https://music.example.com')).toBe(false)
     expect(isTvPage('https://elsewhere.example.com/tv', 'https://music.example.com')).toBe(false)
     expect(isTvPage('https://music.example.com/tv', null)).toBe(false)
+    // (The app's own Play's, too.)
+    expect(isTvPage('app://play/tv', 'https://music.example.com')).toBe(true)
+    expect(isTvPage('app://play/play', 'https://music.example.com')).toBe(false)
     expect(isTvPage('not an address', 'https://music.example.com')).toBe(false)
   })
 

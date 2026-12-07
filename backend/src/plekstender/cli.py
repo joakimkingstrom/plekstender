@@ -85,10 +85,16 @@ def cmd_healthcheck(args: argparse.Namespace) -> int:
     return 0 if asyncio.run(check()) else 1
 
 
-def cmd_openapi(_: argparse.Namespace) -> int:
+def cmd_openapi(args: argparse.Namespace) -> int:
     from plekstender.api.app import create_app
 
-    json.dump(create_app().openapi(), sys.stdout, indent=2)
+    schema = create_app().openapi()
+    if args.fingerprint:
+        from plekstender.api.fingerprint import fingerprint
+
+        json.dump({"api": fingerprint(schema)}, sys.stdout)
+    else:
+        json.dump(schema, sys.stdout, indent=2)
     sys.stdout.write("\n")
     return 0
 
@@ -104,7 +110,13 @@ def main(argv: list[str] | None = None) -> None:
     hc = sub.add_parser("healthcheck", help="Exit 0 if the given service is healthy")
     hc.add_argument("target", choices=["web", "worker"])
     hc.set_defaults(func=cmd_healthcheck)
-    sub.add_parser("openapi", help="Print the OpenAPI schema").set_defaults(func=cmd_openapi)
+    oa = sub.add_parser("openapi", help="Print the OpenAPI schema")
+    oa.add_argument(
+        "--fingerprint",
+        action="store_true",
+        help="Print only the API's fingerprint, as JSON (what the desktop app's Play is built for)",
+    )
+    oa.set_defaults(func=cmd_openapi)
 
     args = parser.parse_args(argv)
     if args.command != "openapi":

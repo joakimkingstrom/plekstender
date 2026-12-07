@@ -1,6 +1,6 @@
 # Plekstender for desktop
 
-Your server's Play in an app of its own, for macOS, Windows and Linux. The app adds what a browser tab can't:
+Play in an app of its own, for macOS, Windows and Linux. The app adds what a browser tab can't:
 
 - **Shortcuts that work from anywhere**, even when the app isn't in front. Ctrl+Alt (⌘⌥ on a Mac) with:
   - P: play or pause
@@ -17,19 +17,26 @@ Your server's Play in an app of its own, for macOS, Windows and Linux. The app a
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that).
 - **Reload keeps the music playing**: the header's reload button or ⌘R (Ctrl+R) fetches everything again and draws the page afresh, while the player carries on. When your server has a new version, or with ⇧⌘R (Reload fully), the whole page loads again and the music carries on where it was once it has.
 
-It's a shell around your server's own Play (`/play`): everything else is your server's. An update to the server reaches the app with nothing to install.
+## Play in the app
+
+The app carries its own copy of Play, built with it, and shows that at `app://play` while your server's API is the one the copy was built for. Play's requests to `/api` go through the app to your server, with the app's sign-in cookie for it, as if Play were on the server. A server with another API (updated before the app, or not yet) gets its own Play in the window, as before, so the two never have to be updated together. Plex is asked straight, as in the browser.
+
+- How the app knows: the server says its API's fingerprint in `/api/health` (a short hash of its OpenAPI schema, without the release's version). The same hash goes beside the built Play as `api-version.json`, written by `npm run gen:api` in `frontend/`. The app asks the server when it opens Play, and again whenever Play's page loads (at most every 30 seconds), so a server updated meanwhile gets its own Play at the next reload.
+- `src/bundled.ts` decides (which Play, which file, what's sent on to the server); `servePlay` and `forward` in `src/main.ts` serve it. Only Play's own page can send requests on: anything else's are turned away, since they'd carry your sign-in.
+- When the server doesn't answer as the app opens, the connect screen says so, as before. Play's page loaded again while the server's away comes from the app's copy, and Play carries on with what it has.
+- A build with no copy of Play (`npm start` without `npm run play`) always shows the server's.
 
 ## How it fits together
 
 - `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
-- `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.plekstender.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
+- `src/preload.ts`: the only code inside the window. On Play's pages (the app's or your server's) it gives Play the bridge, `window.plekstender.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
 - `src/tvScreen.ts`: which display the TV window goes to, and the TV window menu. The app keeps the TV window itself (`openTv` in `main.ts`): Play's `window.open('/tv')` comes to it.
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.
 - `src/settings-screen/`: the settings window's page. `src/settingsScreen.ts` makes what it shows and checks what it asks for; `src/keys.ts` turns the keys pressed into a shortcut.
 
-The window only loads your server. Other links open in your browser, and so does Plex's sign-in, where Google, Apple and passkeys work: the app waits until Plex says yes.
+The window only loads Play: the app's, or your server's pages. Other links open in your browser, and so does Plex's sign-in, where Google, Apple and passkeys work: the app waits until Plex says yes.
 
 ## Settings
 
@@ -53,10 +60,13 @@ cd clients/desktop
 npm install
 npm start            # builds, then opens the app
 npm test             # and npm run lint, npm run format:check, npm run typecheck
-npm run dist         # the installers for this system, in release/
+npm run play         # copies the built Play (frontend/dist: npm run build there) into play/
+npm run dist         # the installers for this system, in release/ (with play/, which it copies first)
 ```
 
-To try Play's changes in the app, point it at a server running your branch (**Change server…**). A local Vite server works too, for example `http://localhost:5173`.
+To try Play's changes in the app, build Play and copy it in (`npm run play`), or point the app at a server running your branch (**Change server…**). Without a copy in `play/`, or with a server whose API differs, the window shows the server's Play: a local Vite server works too, for example `http://localhost:5173`.
+
+CI builds Play for every desktop build (`.github/workflows/desktop.yml`), so a desktop release carries the Play of the commit it's made from. Release the app again after a server release that changes the API, or the app shows the server's own Play until it is.
 
 On a Mac with signing certificates in the keychain, `npm run dist` tries to sign with them. To build unsigned, use `CSC_IDENTITY_AUTO_DISCOVERY=false npm run dist`.
 

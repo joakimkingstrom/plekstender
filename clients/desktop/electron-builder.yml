@@ -17,10 +17,13 @@ files:
   - build/icon.png
   - build/tray.png
   - package.json
-# The licence goes with every copy of the app, as MIT asks (in Resources on a Mac).
+# The licence goes with every copy of the app, as MIT asks (in Resources on a Mac). And the app's
+# own copy of Play (npm run play puts it in play/; src/bundled.ts).
 extraResources:
   - from: ../../LICENSE
     to: LICENSE
+  - from: play
+    to: play
 # Updates: electron-builder writes latest*.yml (what the app updates from) beside the installers,
 # and CI attaches them to the release. The app finds its newest release itself (src/updates.ts),
 # so this address is only a placeholder that makes the files be written.
