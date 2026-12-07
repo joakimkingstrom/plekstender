@@ -20,7 +20,8 @@ beforeEach(async () => {
     'fetch',
     vi.fn(async (request: Request | string) => {
       const url = new URL(typeof request === 'string' ? request : request.url)
-      if (url.pathname.endsWith('/player/direct')) return Response.json({ connections: [{ uri: PLEX, local: false }], token: 't-1' })
+      if (url.pathname.endsWith('/player/direct'))
+        return Response.json({ connections: [{ uri: PLEX, local: false }], token: 't-1', client: 'srv' })
       return Response.json({ MediaContainer: {} })
     }),
   )

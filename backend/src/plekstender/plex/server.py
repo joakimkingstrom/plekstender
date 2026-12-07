@@ -609,11 +609,6 @@ class PlexServerClient:
             f"/playQueues/{queue_id}/items/{item_id}", method="DELETE", player=player
         )
 
-    async def timeline(self, params: dict[str, Any], *, player: str) -> None:
-        """Tell Plex what the player is doing (playing, paused, stopped, and where): as
-        Plexamp does, so Plex shows it in Now Playing and counts the play."""
-        await self._request("/:/timeline", params=params, player=player)
-
     async def sonic_path(self, section_key: str, start: int, end: int) -> list[dict[str, Any]]:
         """The songs that lead sonically from one song to another (in order, the two ends
         included where Plex includes them), as Plexamp's DJs ask for them (needs Plex Pass

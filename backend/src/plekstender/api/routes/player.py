@@ -48,7 +48,6 @@ from plekstender.api.schemas import (
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
-    PlayerSettings,
     PlexDirectOut,
     PlexMixOut,
     QueueAdd,
@@ -58,7 +57,6 @@ from plekstender.api.schemas import (
     QueueOut,
     QueueShuffle,
     StationOut,
-    TimelineIn,
 )
 from plekstender.config import Settings
 from plekstender.cover_songs import settled
@@ -248,7 +246,7 @@ async def direct(
     except (httpx.HTTPError, PlexError) as exc:
         log.info("Straight from Plex: no short-lived token: %s", exc)
         token = None
-    return PlexDirectOut(connections=found, token=token)
+    return PlexDirectOut(connections=found, token=token, client=settings.plex_client_identifier)
 
 
 # --- streams (shared links, a mix tape tried out; the player and casting play from Plex) ---
@@ -974,38 +972,3 @@ async def remove_from_queue(
 
 
 # --- telling Plex -----------------------------------------------------------------------
-
-
-@router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
-async def timeline(
-    server_id: int,
-    body: TimelineIn,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
-    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-    history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-    in Plex's history, so none in Plekstender's, and nothing scrobbled)."""
-    if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
-        return
-    _us, client = await _client(db, user, server_id, settings, http, cipher)
-    params = {
-        "state": body.state,
-        "time": body.time_ms,
-        "duration": body.duration_ms,
-        "ratingKey": body.rating_key,
-        "key": f"/library/metadata/{body.rating_key}",
-        "playQueueID": body.queue_id,
-        "playQueueItemID": body.item_id,
-        "playQueueVersion": body.queue_version,
-        "containerKey": f"/playQueues/{body.queue_id}",
-        "hasMDE": 1,
-    }
-    try:
-        await client.timeline(params, player=x_plekstender_player)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc

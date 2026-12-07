@@ -98,7 +98,7 @@ beforeEach(() => {
   requests.length = 0
   answers.clear()
   unreachable.clear()
-  answers.set('/player/direct', { connections: [{ uri: PLEX, local: false }], token: TOKEN })
+  answers.set('/player/direct', { connections: [{ uri: PLEX, local: false }], token: TOKEN, client: 'srv' })
   vi.stubGlobal('fetch', fetchMock)
   const proto = HTMLMediaElement.prototype
   Object.defineProperty(proto, 'paused', {
@@ -154,7 +154,17 @@ it('plays an album, hands over to the next song, and tells Plex', async () => {
   expect(e.getPlayerState()).toMatchObject({ status: 'playing', index: 0, label: 'OK Computer', serverId: 5 })
   const audio = document.querySelectorAll('audio') // (not in the page: the engine keeps its own)
   expect(audio).toHaveLength(0)
-  expect(requests.some((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'playing')).toBe(true)
+  // Plex is told, straight, as this player (the name Plekstender makes its queues as).
+  const told = (state: string) =>
+    requests
+      .filter((r) => r.path === '/:/timeline' && new URLSearchParams(r.search).get('state') === state)
+      .map((r) => Object.fromEntries(new URLSearchParams(r.search)))
+  expect(told('playing')[0]).toMatchObject({
+    ratingKey: '300',
+    playQueueID: '77',
+    'X-Plex-Client-Identifier': `srv-${create.player}`,
+    'X-Plex-Token': TOKEN,
+  })
 
   // The song ends: the next one plays, and Plex hears the first one stopped at its end.
   const el = (HTMLMediaElement.prototype.play as ReturnType<typeof vi.fn>).mock.contexts.at(-1) as HTMLMediaElement
@@ -162,8 +172,20 @@ it('plays an album, hands over to the next song, and tells Plex', async () => {
   el.dispatchEvent(new Event('ended'))
   await flush()
   expect(playingSrc(e)).toBe(301)
-  const stopped = requests.filter((r) => r.path.endsWith('/timeline') && (r.body as { state: string }).state === 'stopped')
-  expect(stopped[0].body).toMatchObject({ rating_key: 300, time_ms: 200_000, queue_id: 77, item_id: 500 })
+  expect(told('stopped')[0]).toMatchObject({ ratingKey: '300', time: '200000', playQueueID: '77', playQueueItemID: '500' })
+  expect(requests.some((r) => r.path.endsWith('/player/timeline'))).toBe(false) // (not through Plekstender)
+})
+
+it('tells Plex nothing with history off', async () => {
+  served = queue(songs([300, 301]))
+  const e = await engine()
+  e.setHistory(false)
+  await e.start(5, { kind: 'album', key: 200 })
+  await flush()
+  e.next()
+  await flush()
+  expect(e.getPlayerState().status).toBe('playing')
+  expect(requests.some((r) => r.path.endsWith('/timeline'))).toBe(false)
 })
 
 it('goes back a song early on, and to the start of the song later', async () => {
@@ -683,6 +705,7 @@ it('straight from Plex: the first address that answers, the file as it is, Plexâ
       { uri: PLEX, local: false },
     ],
     token: TOKEN,
+    client: 'srv',
   })
   unreachable.add('10.0.0.2:32400')
   served = queue(songs([300, 301, 302]))

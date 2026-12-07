@@ -228,18 +228,6 @@ class QueueMove(BaseModel):
     after_item_id: int | None = Field(description="None: to the start.")
 
 
-class TimelineIn(BaseModel):
-    """What the player is doing, for Plex (Now Playing, and counting the play)."""
-
-    queue_id: int
-    item_id: int
-    rating_key: int
-    queue_version: int = 1
-    state: Literal["buffering", "playing", "paused", "stopped"]
-    time_ms: int = Field(ge=0)
-    duration_ms: int = Field(ge=0)
-
-
 GameMode = Literal["track", "album", "artist"]
 
 
@@ -415,6 +403,11 @@ class PlexDirectOut(BaseModel):
 
     connections: list[DirectConnection]
     token: str | None
+    client: str = Field(
+        description="The start of the player's own name in Plex (X-Plex-Client-Identifier): "
+        "the player adds -{its id}, as Plekstender does when it makes its queues, so Plex sees "
+        "one player for its queue, its plays (timelines) and Plex's conversions."
+    )
 
 
 class RadioSong(BaseModel):

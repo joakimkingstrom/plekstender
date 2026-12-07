@@ -33,6 +33,7 @@ it('the first address that answers, with the short-lived token', async () => {
       { uri: 'https://plex.example.com/', local: false },
     ],
     token: 't-1',
+    client: 'srv',
   }
   expect(plexSource(1, item, null)).toBeNull() // (not found yet)
   expect(hasDirect(1)).toBe(false)
@@ -51,13 +52,13 @@ it('the first address that answers, with the short-lived token', async () => {
 
   // A track failed: looked for again (a fresh token) the next time it's needed.
   staleDirect(1)
-  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-2' }
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-2', client: 'srv' }
   await prepareDirect(1)
   expect(plexSource(1, item, null)).toContain('X-Plex-Token=t-2')
 })
 
 it("Plex's MP3: the quality asked for, from where it's started, and stopped by its session", async () => {
-  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-1' }
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: 't-1', client: 'srv' }
   await prepareDirect(1)
   const src = plexSource(1, item, 192, 61.7)!
   expect(isConversion(src)).toBe(true)
@@ -83,10 +84,10 @@ it("Plex's MP3: the quality asked for, from where it's started, and stopped by i
 })
 
 it('no token, or only http addresses on an https page: no way to Plex', async () => {
-  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: null }
+  direct = { connections: [{ uri: 'https://plex.example.com', local: false }], token: null, client: 'srv' }
   expect(await prepareDirect(1)).toBeNull()
   resetDirect()
-  direct = { connections: [{ uri: 'http://192.168.1.5:32400', local: true }], token: 't-2' }
+  direct = { connections: [{ uri: 'http://192.168.1.5:32400', local: true }], token: 't-2', client: 'srv' }
   expect(await prepareDirect(1)).toBeNull()
   expect(asked.some((a) => a.includes('192.168.1.5'))).toBe(false)
 })

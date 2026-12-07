@@ -1,5 +1,5 @@
 """The player: songs streamed through Plekstender (with seeking), Plex's play queues, songs
-put into them always in the order given, and the timelines Plex is told."""
+put into them always in the order given."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import pytest
 from fastapi import FastAPI
 from sqlalchemy import select
 
+from plekstender.config import get_settings
 from plekstender.db import get_sessionmaker
 from plekstender.db.models import AlbumColour, PlexServer, SongCover, Track
 from plekstender.player.queues import _in_order, parse_ramp
@@ -272,7 +273,7 @@ async def test_adds_at_once_dont_mix(app: FastAPI, plex: FakePlex) -> None:
     assert middle in ([304, 300, 301, 305], [301, 305, 304, 300])
 
 
-async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
+async def test_move_and_remove(app: FastAPI, plex: FakePlex) -> None:
     owner, sid = await owner_with_library(app, plex)
     base = f"/api/servers/{sid}/player"
     q = await _album_queue(owner, f"{base}/queues")
@@ -288,55 +289,9 @@ async def test_move_remove_and_timeline(app: FastAPI, plex: FakePlex) -> None:
     assert gone.status_code == 204
     assert plex.queues.order(qid) == [303]
 
-    sent = await owner.post(
-        f"{base}/timeline",
-        json={
-            "queue_id": qid,
-            "item_id": two,
-            "rating_key": 303,
-            "queue_version": 3,
-            "state": "playing",
-            "time_ms": 15_000,
-            "duration_ms": 240_000,
-        },
-        headers=HEAD,
-    )
-    assert sent.status_code == 204, sent.text
-    assert plex.queues.timelines[-1] == {
-        "state": "playing",
-        "time": "15000",
-        "duration": "240000",
-        "ratingKey": "303",
-        "key": "/library/metadata/303",
-        "playQueueID": str(qid),
-        "playQueueItemID": str(two),
-        "playQueueVersion": "3",
-        "containerKey": f"/playQueues/{qid}",
-        "hasMDE": "1",
-    }
-
-    # History off (trying a staging build, or listening privately): Plex isn't told, so
-    # nothing played is recorded.
-    told = len(plex.queues.timelines)
-    off = await owner.put(
-        "/api/auth/me/preferences", json={"player": {"history": False}}, headers=CSRF
-    )
-    assert off.status_code == 200, off.text
-    quiet = await owner.post(
-        f"{base}/timeline",
-        json={
-            "queue_id": qid,
-            "item_id": two,
-            "rating_key": 303,
-            "queue_version": 3,
-            "state": "stopped",
-            "time_ms": 239_000,
-            "duration_ms": 240_000,
-        },
-        headers=HEAD,
-    )
-    assert quiet.status_code == 204
-    assert len(plex.queues.timelines) == told
+    # (Plays are told to Plex by the player itself now: no timeline through Plekstender.)
+    gone = await owner.post(f"{base}/timeline", json={}, headers=HEAD)
+    assert gone.status_code in (404, 405)
 
 
 async def test_shuffle_whats_next(app: FastAPI, plex: FakePlex) -> None:
@@ -682,6 +637,7 @@ async def test_straight_from_plex(app: FastAPI, plex: FakePlex) -> None:
     assert body == {
         "connections": [{"uri": "https://10-0-0-2.abc.plex.direct:32400", "local": True}],
         "token": "transient-srv-owner",
+        "client": get_settings().plex_client_identifier,
     }
     # Plex with no token to give: none (the player plays through Plekstender).
     plex.router.get("https://10-0-0-2.abc.plex.direct:32400/security/token").mock(

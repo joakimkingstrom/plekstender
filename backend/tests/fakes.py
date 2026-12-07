@@ -713,9 +713,8 @@ class FakePlex:
 
 class FakePlayQueues:
     """Plex's play queues: made from songs, an album, a playlist or a station; read in windows;
-    songs put in (after an item, or at the end), moved and taken out; and the player's
-    timelines. `misplace` makes the next adds land in the wrong place, as Plexamp's DJ's
-    sometimes do (counted down, one per add)."""
+    songs put in (after an item, or at the end), moved and taken out. `misplace` makes the next
+    adds land in the wrong place, as Plexamp's DJ's sometimes do (counted down, one per add)."""
 
     RAMPS: ClassVar[dict[str, Any]] = {
         "streamType": 2,
@@ -738,7 +737,6 @@ class FakePlayQueues:
         self.next_item = 390_000
         self.misplace = 0
         self.stale_last_added = False
-        self.timelines: list[dict[str, str]] = []
         self.players: set[str] = set()
         self.calls: list[str] = []
 
@@ -753,7 +751,6 @@ class FakePlayQueues:
         )
         router.delete(url__regex=rf"{base}/playQueues/\d+/items/\d+$").mock(side_effect=self.remove)
         router.route(url__regex=rf"{base}/playQueues/\d+(\?|$)").mock(side_effect=self.queue)
-        router.get(f"{SERVER_URI}/:/timeline").mock(side_effect=self.timeline)
         router.get(url__regex=rf"{base}/hubs/sections/\d+(\?|$)").mock(side_effect=self.hubs)
 
     def _keys(self, token: str, uri: str) -> list[int]:
@@ -1017,12 +1014,6 @@ class FakePlayQueues:
                 },
             )
         return httpx.Response(200, json={"MediaContainer": {"Hub": hubs}})
-
-    def timeline(self, request: httpx.Request) -> httpx.Response:
-        if self._check(request) is None:
-            return httpx.Response(401)
-        self.timelines.append(dict(request.url.params))
-        return httpx.Response(200)
 
     def order(self, queue_id: int) -> list[int]:
         """The queue's songs (rating keys), in order."""

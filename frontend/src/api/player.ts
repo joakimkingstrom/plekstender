@@ -5,7 +5,6 @@ export type QueueItem = Schemas['QueueItemOut']
 export type Queue = Schemas['QueueOut']
 /** What to play (`shuffle` defaults to false). */
 export type QueueSource = Omit<Schemas['QueueCreate'], 'shuffle'> & { shuffle?: boolean }
-type TimelineState = Schemas['TimelineIn']['state']
 
 const PLAYER_KEY = 'plekstender-player-id'
 
@@ -54,26 +53,6 @@ export function addToQueue(serverId: number, queueId: number, ratingKeys: number
       body: { rating_keys: ratingKeys, after_item_id: afterItemId },
     }),
   )
-}
-
-export function sendTimeline(
-  serverId: number,
-  body: {
-    queue_id: number
-    item_id: number
-    rating_key: number
-    queue_version: number
-    state: TimelineState
-    time_ms: number
-    duration_ms: number
-  },
-): Promise<void> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/timeline', {
-      params: { path: { server_id: serverId }, header: headers() },
-      body,
-    }),
-  ).then(() => undefined)
 }
 
 export type Station = Schemas['StationOut']

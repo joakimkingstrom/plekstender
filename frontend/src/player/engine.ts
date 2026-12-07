@@ -10,7 +10,6 @@ import {
   fetchQueue,
   moveInQueue,
   removeFromQueue,
-  sendTimeline,
   shuffleQueue,
   type Queue,
   type QueueItem,
@@ -21,7 +20,7 @@ import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } fro
 import { targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
-import { hasDirect, plexSource, prepareDirect, staleDirect, stopConversion } from './plexDirect'
+import { hasDirect, plexSource, plexTimeline, prepareDirect, staleDirect, stopConversion } from './plexDirect'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -1693,15 +1692,27 @@ function timeline(kind: 'playing' | 'paused' | 'stopped' | 'buffering', at?: num
   const item = current()
   if (!item || state.serverId === null || state.queueId === null) return
   lastTimeline = Date.now()
-  void sendTimeline(state.serverId, {
-    queue_id: state.queueId,
-    item_id: item.item_id,
-    rating_key: item.rating_key,
-    queue_version: state.version,
+  // History off (the player's settings: trying things out, or listening privately): Plex isn't
+  // told, so nothing played here is recorded (in Plex, so in Plekstender, nor scrobbled).
+  if (!history) return
+  plexTimeline(state.serverId, {
     state: kind,
-    time_ms: Math.round((at ?? state.position) * 1000),
-    duration_ms: item.duration_ms ?? Math.round(state.duration * 1000),
-  }).catch(() => undefined)
+    time: Math.round((at ?? state.position) * 1000),
+    duration: item.duration_ms ?? Math.round(state.duration * 1000),
+    ratingKey: item.rating_key,
+    key: `/library/metadata/${item.rating_key}`,
+    playQueueID: state.queueId,
+    playQueueItemID: item.item_id,
+    playQueueVersion: state.version,
+    containerKey: `/playQueues/${state.queueId}`,
+  })
+}
+
+let history = true
+
+/** Whether what plays here goes into Plex's history (the player's settings). */
+export function setHistory(on: boolean) {
+  history = on
 }
 
 // While playing: Plex hears every 15 seconds, and the place is remembered.

@@ -40,7 +40,8 @@ beforeEach(() => {
       const url = new URL(typeof input === 'string' ? input : input.url).pathname
       if (url.endsWith('/timeline')) return new Response(null, { status: 204 })
       // (The way to Plex, where the music comes from: one address, a token.)
-      if (url.endsWith('/player/direct')) return json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't' })
+      if (url.endsWith('/player/direct'))
+        return json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't', client: 'srv' })
       if (url.endsWith('/lyrics'))
         return json({
           kind: 'synced',

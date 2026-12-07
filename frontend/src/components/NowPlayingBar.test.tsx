@@ -38,7 +38,7 @@ beforeEach(() => {
         ? new Response(null, { status: 204 })
         : // (The way to Plex, where the music comes from: one address, a token.)
           (typeof input === 'string' ? input : input.url).endsWith('/player/direct')
-          ? Response.json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't' })
+          ? Response.json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't', client: 'srv' })
           : new Response(
               JSON.stringify({
                 queue_id: 77,

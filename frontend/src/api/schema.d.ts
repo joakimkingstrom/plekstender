@@ -2611,28 +2611,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/timeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Timeline
-         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-         *     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-         *     in Plex's history, so none in Plekstender's, and nothing scrobbled).
-         */
-        post: operations["timeline_api_servers__server_id__player_timeline_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/player/moar": {
         parameters: {
             query?: never;
@@ -13253,6 +13231,11 @@ export interface components {
             connections: components["schemas"]["DirectConnection"][];
             /** Token */
             token: string | null;
+            /**
+             * Client
+             * @description The start of the player's own name in Plex (X-Plex-Client-Identifier): the player adds -{its id}, as Plekstender does when it makes its queues, so Plex sees one player for its queue, its plays (timelines) and Plex's conversions.
+             */
+            client: string;
         };
         /**
          * PlexMixOut
@@ -16369,32 +16352,6 @@ export interface components {
             configured: boolean;
             /** Client Id */
             client_id: string | null;
-        };
-        /**
-         * TimelineIn
-         * @description What the player is doing, for Plex (Now Playing, and counting the play).
-         */
-        TimelineIn: {
-            /** Queue Id */
-            queue_id: number;
-            /** Item Id */
-            item_id: number;
-            /** Rating Key */
-            rating_key: number;
-            /**
-             * Queue Version
-             * @default 1
-             */
-            queue_version: number;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "buffering" | "playing" | "paused" | "stopped";
-            /** Time Ms */
-            time_ms: number;
-            /** Duration Ms */
-            duration_ms: number;
         };
         /**
          * TodayLibraryOut
@@ -21751,41 +21708,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    timeline_api_servers__server_id__player_timeline_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimelineIn"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             204: {

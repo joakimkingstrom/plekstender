@@ -19,7 +19,7 @@ import { playerId, type QueueItem } from '../api/player'
  * and no ranges, so it's started again from where it's moved to (`offset`).
  */
 
-type Direct = { serverId: number; base: string; token: string; at: number }
+type Direct = { serverId: number; base: string; token: string; client: string; at: number }
 
 const PROBE_MS = 3000
 const FRESH_MS = 6 * 60 * 60 * 1000 // (Plex's short-lived tokens last two days)
@@ -44,7 +44,7 @@ async function answers(base: string, token: string): Promise<boolean> {
 
 async function find(serverId: number): Promise<Direct | null> {
   try {
-    const { connections, token } = await unwrap(
+    const { connections, token, client } = await unwrap(
       api.POST('/api/servers/{server_id}/player/direct', { params: { path: { server_id: serverId } } }),
     )
     if (!token) return null
@@ -52,7 +52,7 @@ async function find(serverId: number): Promise<Direct | null> {
     const bases = connections.map((c) => c.uri.replace(/\/+$/, '')).filter((b) => !secure || b.startsWith('https://'))
     // All at once (one that doesn't answer takes the whole wait); the first in order that does.
     const tries = bases.map((base) => answers(base, token))
-    for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, at: Date.now() }
+    for (const [i, ok] of tries.entries()) if (await ok) return { serverId, base: bases[i], token, client, at: Date.now() }
   } catch {
     // (Plekstender couldn't say)
   }
@@ -96,7 +96,7 @@ export function plexSource(serverId: number, item: QueueItem, target: number | n
     musicBitrate: String(target),
     session,
     'X-Plex-Session-Identifier': session,
-    'X-Plex-Client-Identifier': `plekstender-${playerId()}`,
+    'X-Plex-Client-Identifier': clientId(found),
     'X-Plex-Product': 'Plekstender',
     'X-Plex-Platform': 'Chrome',
   })
@@ -111,6 +111,32 @@ export function plexPhoto(serverId: number, thumb: string | null | undefined, si
   if (!thumb || !found || found.serverId !== serverId) return null
   const params = new URLSearchParams({ url: thumb, width: String(size), height: String(size), minSize: '1', upscale: '1' })
   return `${found.base}/photo/:/transcode?${params}&X-Plex-Token=${encodeURIComponent(found.token)}`
+}
+
+/** This player's name in Plex: the one Plekstender makes its queues as, so Plex sees one
+ * player for its queue, its plays and its conversions. */
+const clientId = (d: Direct) => `${d.client}-${playerId()}`
+
+/** The player's state for the person's Now Playing and play counts in Plex, as Plexamp tells
+ * it: `state` (playing, paused, buffering, stopped), where (`time` ms) and the track. Told
+ * straight to Plex, as this player; nothing without a way there. */
+export function plexTimeline(serverId: number, params: Record<string, string | number>): void {
+  if (!found || found.serverId !== serverId) return
+  const query = new URLSearchParams({
+    ...Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])),
+    hasMDE: '1',
+    'X-Plex-Client-Identifier': clientId(found),
+    'X-Plex-Product': 'Plekstender',
+    'X-Plex-Device': 'Browser',
+    'X-Plex-Device-Name': 'Plekstender player',
+    'X-Plex-Platform': 'Chrome',
+  })
+  // (keepalive: a "stopped" sent as the page closes still gets there.)
+  void fetch(`${found.base}/:/timeline?${query}&X-Plex-Token=${encodeURIComponent(found.token)}`, {
+    mode: 'cors',
+    credentials: 'omit',
+    keepalive: true,
+  }).catch(() => undefined)
 }
 
 /** Whether an address is one of Plex's conversions. */
