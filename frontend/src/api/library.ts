@@ -2,6 +2,8 @@ import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { api, unwrap, type Schemas } from './client'
 import { useServers } from './hooks'
+import { isAway } from '../away'
+import { plexPhoto } from '../player/plexDirect'
 import { localTimeZone } from './stats'
 
 export type ArtistSort = 'title' | 'popularity' | 'plays' | 'rating' | 'added' | 'country'
@@ -66,9 +68,11 @@ export function useActiveServer() {
   return { servers, active, choose }
 }
 
-/** Plex artwork through the backend's image proxy (which adds the user's own token). */
+/** Plex artwork through the backend's image proxy (which adds the user's own token); away from
+ * Plekstender (away.ts), straight from Plex's photo resizer. */
 export function imageUrl(serverId: number, path: string | null | undefined, size = 256) {
   if (!path) return null
+  if (isAway()) return plexPhoto(serverId, path, size)
   const params = new URLSearchParams({ path, size: String(size) })
   return `/api/servers/${serverId}/image?${params}`
 }
