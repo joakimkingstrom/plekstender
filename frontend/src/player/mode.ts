@@ -22,7 +22,7 @@ const SHARED = [
   /^\/profile$/,
 ]
 
-export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/')
+export const isPlayPath = (path: string) => path === '/play' || path.startsWith('/play/') || path === '/plex' || path.startsWith('/plex/') // (Play's Plex pages: away.ts)
 export const isShared = (path: string) => SHARED.some((r) => r.test(path))
 
 export function modeFor(path: string): 'play' | 'explore' {

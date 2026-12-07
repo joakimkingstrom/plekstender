@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setAway } from '../away'
 import { Layout } from './Layout'
 
 const me = {
@@ -23,6 +24,7 @@ function renderAt(path: string) {
             <Route path="/library/rate" element={<p>Rate page</p>} />
             <Route path="/play" element={<p>Play home</p>} />
             <Route path="/play/*" element={<p>A Play page</p>} />
+            <Route path="/plex" element={<p>Plex search</p>} />
           </Route>
           <Route path="/login" element={<p>Login page</p>} />
         </Routes>
@@ -40,6 +42,9 @@ beforeEach(() => sessionStorage.setItem('plekstender-get-started-later', '1'))
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  setAway(false)
+  delete (window as { plekstender?: unknown }).plekstender
+  localStorage.clear()
 })
 
 describe('Layout', () => {
@@ -52,6 +57,46 @@ describe('Layout', () => {
     expect(await screen.findByRole('heading', { name: /can't be reached|offline/ })).toBeInTheDocument()
     expect(screen.queryByText('Login page')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('in the desktop app, goes on with Plex alone when Plekstender can’t be reached, and comes back when it answers', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let down = true
+    const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+    const fetch = vi.fn(async (input: Request | string) => {
+      if (down) throw new TypeError('Failed to fetch')
+      const path = new URL(typeof input === 'string' ? input : input.url, location.origin).pathname
+      return path === '/api/servers' ? json([]) : json(me)
+    })
+    vi.stubGlobal('fetch', fetch)
+    // (The app, signed in to Plex; and what Play kept the last time Plekstender answered.)
+    ;(window as { plekstender?: unknown }).plekstender = { native: { version: 4, plexDirect: async () => null } }
+    localStorage.setItem('plekstender-kept', JSON.stringify({ me, servers: [], at: Date.now() }))
+    phone(false)
+    renderAt('/play/radios')
+    expect(await screen.findByText('Plex search')).toBeInTheDocument()
+    expect(screen.getByText(/Plekstender can’t be reached/)).toBeInTheDocument()
+    // (The header's nav and the phone's: Play's Plex pages only.)
+    for (const link of screen.getAllByRole('link', { name: 'Artists' })) expect(link).toHaveAttribute('href', '/plex/artists')
+    expect(screen.queryByRole('link', { name: 'Your profile' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Login page')).not.toBeInTheDocument()
+
+    // A minute on, Plekstender answers: the whole of Play's back.
+    down = false
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(await screen.findByText('Play home')).toBeInTheDocument()
+    expect(screen.queryByText(/Plekstender can’t be reached/)).not.toBeInTheDocument()
+    vi.useRealTimers()
+  })
+
+  it('not in a browser: it says Plekstender can’t be reached', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))),
+    )
+    localStorage.setItem('plekstender-kept', JSON.stringify({ me, servers: [], at: Date.now() }))
+    renderAt('/play')
+    expect(await screen.findByRole('heading', { name: /can't be reached|offline/ })).toBeInTheDocument()
   })
 
   it('opens on Rate on a phone, and on Home elsewhere', async () => {

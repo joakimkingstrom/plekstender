@@ -71,9 +71,9 @@ export type Queue = {
 
 const LIBRARY = 'com.plexapp.plugins.library'
 // Where a station or one of Plex's mixes may be (as Plex gives their keys).
-const STATION_PATH =
+export const STATION_PATH =
   /^\/library\/sections\/\d+\/stations\/[A-Za-z0-9_-]+(\/\d+\/[A-Za-z0-9-]+)?$|^\/library\/metadata\/\d+\/station\/[A-Za-z0-9_-]+$/
-const MIX_PATH = /^\/(library|playlists|hubs)\/[A-Za-z0-9/_.,-]+(\?[A-Za-z0-9=&%_.,:-]*)?$/
+export const MIX_PATH = /^\/(library|playlists|hubs)\/[A-Za-z0-9/_.,-]+(\?[A-Za-z0-9=&%_.,:-]*)?$/
 
 const libraryUri = (machine: string, path: string) => `server://${machine}/${LIBRARY}${path}`
 const tracksUri = (machine: string, keys: number[]) => libraryUri(machine, `/library/metadata/${keys.join(',')}`)

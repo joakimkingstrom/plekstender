@@ -1,6 +1,8 @@
 import { Suspense, useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
-import { useLogout, useMe, usePlayerSettings } from '../api/hooks'
+import { keys, useLogout, useMe, usePlayerSettings } from '../api/hooks'
+import { canGoAway, keepForAway, kept, plekstenderBack, setAway, useAway } from '../away'
 import { useOnline } from '../online'
 import { InstallPrompt } from './InstallPrompt'
 import { UpdateBanner } from './UpdateBanner'
@@ -19,7 +21,7 @@ import { CoverBackground } from './CoverBackground'
 import { ThemeMenu } from './ThemeMenu'
 import { AppNavButtons, SwipeArrow } from './AppNav'
 import { HeaderSearch } from './HeaderSearch'
-import { iconButton } from './looks'
+import { iconButton, warnBanner } from './looks'
 import { usePageKey } from '../reload'
 import { SPIN_MS, SPIN_SCALE } from '../brand'
 import { Mark } from './Mark'
@@ -73,6 +75,24 @@ const PLAY_NAV: (NavItem | NavGroup)[] = [
   },
   { to: '/settings/player', label: 'Settings', match: '/settings' },
 ]
+
+/** Away from Plekstender (away.ts): Play's Plex pages only. */
+const AWAY_NAV: NavItem[] = [
+  { to: '/plex', label: 'Search', end: true },
+  { to: '/plex/artists', label: 'Artists' },
+  { to: '/plex/albums', label: 'Albums' },
+  { to: '/plex/playlists', label: 'Playlists' },
+  { to: '/plex/radios', label: 'Radios' },
+]
+
+/** Go on without Plekstender, from what was kept the last time it answered. */
+function goAway(qc: QueryClient) {
+  const k = kept()
+  if (!k) return
+  qc.setQueryData(keys.me, k.me)
+  qc.setQueryData(keys.servers, k.servers)
+  setAway(true)
+}
 
 const NAV: NavItem[] = [
   { to: '/', label: 'Home', end: true },
@@ -184,7 +204,18 @@ export function Layout() {
   // (A reload draws the page afresh: see reload.ts.)
   const pageKey = usePageKey()
   const playerSettings = usePlayerSettings()
-  const { active } = useActiveServer()
+  const { active, servers } = useActiveServer()
+  const qc = useQueryClient()
+  const away = useAway()
+  // Who you are and your servers, kept while Plekstender answers: for a time it can't (away.ts).
+  useEffect(() => {
+    if (!away && me && servers.data) keepForAway(me, servers.data)
+  }, [away, me, servers.data])
+  // Plekstender can't be reached: in the desktop app, Play goes on with Plex alone.
+  const unreachable = isError && me === undefined
+  useEffect(() => {
+    if (unreachable && !away && canGoAway()) goAway(qc)
+  }, [unreachable, away, qc])
   // The engine follows the fade settings.
   useEffect(
     () =>
@@ -265,6 +296,23 @@ export function Layout() {
     return () => setHolding(null)
   }, [play, hold, ms, swap, tap, navigate])
   const logout = useLogout()
+  // Away: Plekstender's asked again every minute (and on "Try again"); once it answers, the
+  // whole of Play's back.
+  const tryBack = async () => {
+    if (!(await plekstenderBack())) return
+    setAway(false)
+    await qc.invalidateQueries()
+    if (location.pathname.startsWith('/plex')) void navigate('/play')
+  }
+  const tryBackLater = useRef(tryBack)
+  useEffect(() => {
+    tryBackLater.current = tryBack
+  })
+  useEffect(() => {
+    if (!away) return
+    const timer = setInterval(() => void tryBackLater.current(), 60_000)
+    return () => clearInterval(timer)
+  }, [away])
   const [theme, setTheme] = useTheme()
   const room = useRoomForBackgrounds()
   const background = me?.preferences?.background
@@ -302,8 +350,10 @@ export function Layout() {
   if (isPending) {
     return <PageLoader />
   }
-  // Couldn't ask the server (offline, or it's down): that's not the same as signed out.
-  if (isError && me === undefined) {
+  // Couldn't ask the server (offline, or it's down): that's not the same as signed out. (In the
+  // desktop app, Play goes on with Plex alone: a moment.)
+  if (unreachable && !away && canGoAway()) return <PageLoader />
+  if (unreachable && !away) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
         <Mark className="size-12 text-text" />
@@ -320,6 +370,7 @@ export function Layout() {
     )
   }
   if (!me) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (away && !location.pathname.startsWith('/plex')) return <Navigate to="/plex" replace />
   // On a phone the app opens on Rate (a preference). Only the page the app was opened on
   // (React Router's "default" location) is redirected, so Home stays reachable.
   if (
@@ -331,7 +382,7 @@ export function Layout() {
     return <Navigate to="/library/rate" replace />
   }
 
-  const nav = play ? PLAY_NAV : NAV
+  const nav = away ? AWAY_NAV : play ? PLAY_NAV : NAV
   const navClass = ({ isActive }: { isActive: boolean }) =>
     `rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive ? 'pop-on bg-surface-2 text-text' : 'text-muted hover:text-text'}`
 
@@ -352,7 +403,7 @@ export function Layout() {
           <AppNavButtons />
           {/* (The same in both modes: it stays put as the mode changes; only the nav fades.) */}
           <NavLink
-            to={play ? '/play' : '/'}
+            to={away ? '/plex' : play ? '/play' : '/'}
             aria-label={play ? 'Play: home' : 'Plekstender home'}
             onClick={(e) => spinPick(e.currentTarget)}
           >
@@ -383,12 +434,13 @@ export function Layout() {
           {/* (The search takes what room there is, up to a point.) */}
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2">
             {play && <GoBack />}
-            <HeaderSearch />
-            <ModeSwitch play={play} />
+            {/* (Away: Plekstender's search, the other mode, the bell and the profile are all its.) */}
+            {!away && <HeaderSearch />}
+            {!away && <ModeSwitch play={play} />}
             <ThemeMenu />
-            {!play && <NotificationBell isAdmin={me.is_admin} />}
+            {!play && !away && <NotificationBell isAdmin={me.is_admin} />}
             {/* (The demo has no one to be, nor to sign out.) */}
-            {import.meta.env.MODE !== 'demo' && (
+            {import.meta.env.MODE !== 'demo' && !away && (
               <>
                 <NavLink to="/profile" aria-label="Your profile" className="rounded-full focus-visible:outline-2">
                   <Avatar url={me.thumb_url} name={me.username} />
@@ -432,15 +484,23 @@ export function Layout() {
             className={`page-blur pointer-events-none absolute inset-y-0 left-1/2 -z-[5] w-full -translate-x-1/2 ${play ? '' : 'max-w-6xl xl:max-w-[80rem]'}`}
           />
         )}
-        <InstallPrompt />
-        <UpdateBanner />
+        {!away && <InstallPrompt />}
+        {!away && <UpdateBanner />}
+        {away && (
+          <div role="status" className={warnBanner}>
+            Plekstender can’t be reached, so Play is playing straight from Plex, with Plex’s own pages.{' '}
+            <button type="button" className="underline" onClick={() => void tryBack()}>
+              Try again
+            </button>
+          </div>
+        )}
         {!online && (
-          <div role="status" className="border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs text-warn">
+          <div role="status" className={warnBanner}>
             You're offline. What's on screen may be out of date, and changes can't be saved until you're back online.
           </div>
         )}
         <div className="flex flex-1">
-          {play && playerSettings.sidebar && (
+          {play && playerSettings.sidebar && !away && (
             <div className="mode-fade mode-in shrink-0">
               <PlaySidebar />
             </div>
@@ -467,28 +527,28 @@ export function Layout() {
             </main>
           </div>
           <QueueSide />
-          <InfoSide />
+          {!away && <InfoSide />}
         </div>
         <Shortcuts />
         <SwipeArrow />
-        {active && <RememberPlays serverId={active.id} />}
+        {active && !away && <RememberPlays serverId={active.id} />}
         <NowPlayingBar />
         <QuickMenu />
-        <GetStarted />
-        {import.meta.env.MODE !== 'demo' && <TourOffer />}
+        {!away && <GetStarted />}
+        {import.meta.env.MODE !== 'demo' && !away && <TourOffer />}
         <TourHost />
         <NowPlaying />
         <Karaoke />
         <TvKaraokeFeed />
       </div>
-      <AchievementCelebration enabled={me.preferences?.achievements !== false} />
+      <AchievementCelebration enabled={me.preferences?.achievements !== false && !away} />
 
       {/* Mobile bottom navigation */}
       <nav
         className={`pop-bar fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 border-t border-border bg-bg/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden ${phoneHidden}`}
         aria-label="Main"
       >
-        {NAV.map((item) => (
+        {(away ? AWAY_NAV : NAV).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}

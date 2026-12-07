@@ -58,3 +58,6 @@ export const fieldClass = `${fieldFrame} px-3 py-2 text-sm`
 /** A number in a tile on a card (Your listening, the library's counts, lyrics found): tinted,
  * outlined in Pop. Add its padding. */
 export const statTile = 'pop-outline rounded-xl bg-surface-2/60'
+
+/** A line across the page under the header, saying what's not as usual (offline, say). */
+export const warnBanner = 'border-b border-warn/40 bg-warn/10 px-4 py-2 text-center text-xs text-warn'

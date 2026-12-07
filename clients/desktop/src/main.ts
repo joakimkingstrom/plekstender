@@ -79,6 +79,8 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 const PLAY_DIR = () => (app.isPackaged ? join(process.resourcesPath, 'play') : join(__dirname, '..', 'play'))
 /** How long the server's answer on which Play to show is kept (Play's page asks again after). */
 const CHOICE_MS = 30_000
+/** How long a request sent on to the server waits for it to begin answering. */
+const FORWARD_WAIT_MS = 20_000
 /** The app's own Plex sign-in (plexAccount.ts): its Plex identifier, and the token, encrypted. */
 const plexFile = () => join(app.getPath('userData'), 'plex.json')
 /** How long plex.tv's list of servers is used, and a way to a Plex server given to Play (its
@@ -217,10 +219,13 @@ async function open() {
   if (!server) return showConnect(null)
   now = null
   closeTv() // (another server's, say)
-  // (Not answering: the server's address, which fails into the connect screen with why.)
+  // Not answering: the app's Play all the same when it's signed in to Plex (Play goes on with
+  // Plex alone: frontend/src/away.ts); otherwise the server's address, which fails into the
+  // connect screen with why.
   const which = await choose(server, true)
   if (!win || settings.server !== server) return
-  void win.loadURL(which === 'app' ? `${BUNDLED}/play` : `${server}/play`).catch(() => undefined)
+  const own = which === 'app' || (which === 'unreachable' && bundle !== null && plex.token !== null)
+  void win.loadURL(own ? `${BUNDLED}/play` : `${server}/play`).catch(() => undefined)
 }
 
 /** Which Play to show with `server`: asked of it (its API's fingerprint), or as it said lately. */
@@ -279,6 +284,11 @@ async function servePlay(request: Request): Promise<Response> {
  * fails, as it would on the server's own page. */
 async function forward(request: Request, target: string, server: string): Promise<Response> {
   const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body
+  // (Given up when Play gives it up, or when the server hasn't begun to answer in a while: one
+  // that's away mustn't leave Play waiting. An answer that's begun takes as long as it takes.)
+  const abort = new AbortController()
+  const waited = setTimeout(() => abort.abort(), FORWARD_WAIT_MS)
+  request.signal.addEventListener('abort', () => abort.abort())
   try {
     const answer = await net.fetch(target, {
       method: request.method,
@@ -287,13 +297,16 @@ async function forward(request: Request, target: string, server: string): Promis
       duplex: 'half',
       credentials: 'include',
       bypassCustomProtocolHandlers: true,
+      signal: abort.signal,
     } as RequestInit & { bypassCustomProtocolHandlers: boolean })
+    clearTimeout(waited)
     return new Response(NO_BODY.has(answer.status) ? null : answer.body, {
       status: answer.status,
       statusText: answer.statusText,
       headers: returnedHeaders(answer.headers),
     })
   } catch {
+    clearTimeout(waited)
     return Response.error()
   }
 }

@@ -5,7 +5,7 @@ import { imageUrl } from '../api/library'
 import { fetchStations, type Station } from '../api/player'
 import { Notice, Spinner } from '../components/ui'
 import { useLibraryServer } from '../components/useLibraryServer'
-import { Tooltip } from '../components/Tooltip'
+import { TilePlay } from '../components/TilePlay'
 import { start, usePlayer } from '../player/engine'
 import { useMenuOpeners } from '../player/quickMenu'
 import { MoreButton } from '../components/QuickMenu'
@@ -155,18 +155,7 @@ export function AlbumTile({
           <span className="rounded-full bg-black/55 text-white [&>button]:text-white">
             <MoreButton target={target} />
           </span>
-          <Tooltip content="Play">
-            <button
-              type="button"
-              aria-label={`Play ${a.title}`}
-              onClick={() => void start(serverId, { kind: 'album', key: a.rating_key }, a.title)}
-              className="flex size-10 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg hover:bg-accent-strong"
-            >
-              <svg viewBox="0 0 12 12" className="ml-0.5 size-3.5" aria-hidden>
-                <path d="M3 1.5v9l7.5-4.5z" fill="currentColor" />
-              </svg>
-            </button>
-          </Tooltip>
+          <TilePlay label={`Play ${a.title}`} onPlay={() => void start(serverId, { kind: 'album', key: a.rating_key }, a.title)} />
         </div>
       )}
     </li>
