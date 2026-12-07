@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { api, errorMessage, unwrap } from '../api/client'
+import { errorMessage } from '../api/client'
+import { rateItem } from '../api/keptRatings'
 import { imageUrl, libraryKeys } from '../api/library'
 import { connectAppNavigation, type AppHistory } from '../appNavigation'
 import { reloadPlay } from '../reload'
@@ -126,12 +127,7 @@ async function rateCurrent(stars: 1 | 2 | 3 | 4 | 5, qc: QueryClient) {
   if (!item || s.serverId === null || !Number.isInteger(stars) || stars < 1 || stars > 5) return
   const rating = stars * 2
   try {
-    await unwrap(
-      api.POST('/api/servers/{server_id}/ratings', {
-        params: { path: { server_id: s.serverId } },
-        body: { rating_key: item.rating_key, rating },
-      }),
-    )
+    await rateItem(s.serverId, item.rating_key, rating)
     setItemRating(item.rating_key, rating)
     void qc.invalidateQueries({ queryKey: libraryKeys.library(s.serverId) })
     showNote(`${item.title}: ${STARS[stars - 1]}`)
