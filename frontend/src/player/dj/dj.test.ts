@@ -1,3 +1,4 @@
+import { IDBFactory, IDBKeyRange } from 'fake-indexeddb'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 /** The DJs, picking in the player: the track table from Plekstender, what sounds alike from Plex.
@@ -54,6 +55,8 @@ const asked: { path: string; search: string; method: string; body: unknown }[] =
 
 beforeEach(() => {
   vi.resetModules()
+  vi.stubGlobal('indexedDB', new IDBFactory()) // (nothing kept on the device yet)
+  vi.stubGlobal('IDBKeyRange', IDBKeyRange)
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(NOW * 1000)
   localStorage.clear()
@@ -190,6 +193,31 @@ it('keeps the track table, and asks again an hour on (sent only when changed)', 
   expect(await trackTable(5)).toBe(first)
   await vi.waitFor(() => expect(asked.filter((a) => a.path.endsWith('/track-table'))).toHaveLength(2))
   expect(await trackTable(5)).toBe(first)
+})
+
+it('keeps the track table on the device: after a reload, only asked whether it’s changed', async () => {
+  const tables = () => asked.filter((a) => a.path.endsWith('/track-table'))
+  const first = await import('../trackTable')
+  await first.trackTable(5)
+  expect(tables()).toHaveLength(1)
+  // A reload: the one on the device, asked about (unchanged: 304).
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('table:5')).toBeTruthy())
+  vi.resetModules()
+  const again = await (await import('../trackTable')).trackTable(5)
+  expect(again!.byKey.get(300)!.title).toBe('Paranoid Android')
+  expect(tables()).toHaveLength(2)
+  expect(asked.at(-1)!.path).toMatch(/track-table$/)
+})
+
+it('away from Plekstender, the DJs go on from the table on the device', async () => {
+  await (await import('../trackTable')).trackTable(5)
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('table:5')).toBeTruthy())
+  vi.resetModules()
+  ;(await import('../../away')).setAway(true)
+  asked.length = 0
+  const table = await (await import('../trackTable')).trackTable(5)
+  expect(table!.tracks).toHaveLength(6)
+  expect(asked).toEqual([]) // (Plekstender not even asked)
 })
 
 // --- the DJs on what plays -----------------------------------------------------------------

@@ -34,6 +34,7 @@ import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { sendKeptRatings } from '../api/keptRatings'
+import { staleTable } from '../player/trackTable'
 import { libraryKeys, useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
@@ -310,6 +311,7 @@ export function Layout() {
   const tryBack = async () => {
     if (!(await plekstenderBack())) return
     setAway(false)
+    staleTable() // (asked again: it may have changed meanwhile)
     await qc.invalidateQueries()
     if (location.pathname.startsWith('/plex')) void navigate('/play')
   }

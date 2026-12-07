@@ -1,10 +1,14 @@
 import type { Schemas } from '../api/client'
+import { isAway } from '../away'
+import { keepOnDevice, onDevice } from './onDevice'
 
 /**
  * The track table: what the player's DJs know of every track the person can see (its artist,
  * album and year, popularity, the person's rating, its energy, when it was last heard), from
  * Plekstender, kept here and asked again now and then (only sent again when it's changed), so
- * the DJs pick in the player itself. Plex is asked straight for what sounds alike.
+ * the DJs pick in the player itself. Plex is asked straight for what sounds alike. Kept on the
+ * device too (onDevice.ts): after a reload it's only asked whether it's changed, and while
+ * Plekstender's away (away.ts), the DJs go on from it.
  */
 
 export type TableTrack = {
@@ -82,7 +86,21 @@ export function tableOf(out: Schemas['TrackTableOut']): Table {
   return { version: out.version, tracks, byKey: new Map(tracks.map((t) => [t.key, t])), byArtist }
 }
 
+const onDisk = (serverId: number) => `table:${serverId}`
+
+/** The table kept on the device (the sync pack), if there's one. */
+async function fromDevice(serverId: number): Promise<Table | null> {
+  const out = await onDevice<Schemas['TrackTableOut']>(onDisk(serverId))
+  try {
+    return out ? tableOf(out) : null
+  } catch {
+    return null // (kept by an older Play, in another shape)
+  }
+}
+
 async function ask(serverId: number, have: Table | null): Promise<Table | null> {
+  have ??= await fromDevice(serverId)
+  if (isAway()) return have // (Plekstender can't be reached: what's kept does)
   try {
     const resp = await fetch(`/api/servers/${serverId}/player/track-table`, {
       credentials: 'same-origin',
@@ -90,9 +108,11 @@ async function ask(serverId: number, have: Table | null): Promise<Table | null> 
     })
     if (resp.status === 304 && have) return have
     if (!resp.ok) return have
-    return tableOf((await resp.json()) as Schemas['TrackTableOut'])
+    const out = (await resp.json()) as Schemas['TrackTableOut']
+    void keepOnDevice(onDisk(serverId), out)
+    return tableOf(out)
   } catch {
-    return have // (Plekstender can't be reached: what's kept does)
+    return have
   }
 }
 
