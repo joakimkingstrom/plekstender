@@ -2454,7 +2454,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
+    "/api/servers/{server_id}/player/tracks/{rating_key}/file-lyrics": {
         parameters: {
             query?: never;
             header?: never;
@@ -2462,33 +2462,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Levels
-         * @description A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-         *     with): none when it hasn't been analysed.
+         * File Lyrics
+         * @description A track's lyrics from its own files (a Lyricsfile, an LRC or text file beside it, or its
+         *     tags), when the music folder is mapped: Plex doesn't read Lyricsfiles, and may not have the
+         *     rest. The player gets Plex's own lyrics straight from Plex, and shows the better of the two.
          */
-        get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/lyrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Lyrics
-         * @description A song's lyrics, timed by the word or the line, or plain: from its own files when the
-         *     music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-         *     from Plex.
-         */
-        get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
+        get: operations["file_lyrics_api_servers__server_id__player_tracks__rating_key__file_lyrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10700,15 +10679,6 @@ export interface components {
             key: number;
             /** Name */
             name: string;
-        };
-        /**
-         * LevelsOut
-         * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when Plex hasn't analysed it.
-         */
-        LevelsOut: {
-            /** Levels */
-            levels: number[];
         };
         /** LibraryCounts */
         LibraryCounts: {
@@ -21441,39 +21411,7 @@ export interface operations {
             };
         };
     };
-    levels_api_servers__server_id__player_tracks__rating_key__levels_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LevelsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get: {
+    file_lyrics_api_servers__server_id__player_tracks__rating_key__file_lyrics_get: {
         parameters: {
             query?: never;
             header?: never;

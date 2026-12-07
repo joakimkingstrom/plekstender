@@ -64,7 +64,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async (input: Request) => {
       const path = new URL(input.url).pathname
-      if (path.endsWith('/lyrics')) return json(lyrics)
+      if (path.endsWith('/file-lyrics')) return json(lyrics)
       if (path.includes('/library/artists/'))
         return json({ rating_key: 101, title: 'Portishead', albums: [{ rating_key: 203, title: 'Portishead', thumb: '/t/203' }] })
       return new Response('{}', { status: 404 })

@@ -113,6 +113,69 @@ export function plexPhoto(serverId: number, thumb: string | null | undefined, si
   return `${found.base}/photo/:/transcode?${params}&X-Plex-Token=${encodeURIComponent(found.token)}`
 }
 
+// --- a track's streams: its loudness along it, its lyrics -----------------------------------
+
+type Streams = { audio: number | null; lyrics: string | null }
+const streams = new Map<string, Promise<Streams | null>>()
+
+/** Something of Plex's, as JSON (null: no way there, or Plex said no). */
+async function plexJson(serverId: number, path: string, params: Record<string, string> = {}): Promise<unknown> {
+  const d = await prepareDirect(serverId)
+  if (!d) return null
+  const query = new URLSearchParams({ ...params, 'X-Plex-Token': d.token })
+  const resp = await fetch(`${d.base}${path}?${query}`, { mode: 'cors', credentials: 'omit', headers: { Accept: 'application/json' } })
+  return resp.ok ? resp.json() : null
+}
+
+type PlexStream = { streamType?: number; id?: number; key?: string; codec?: string }
+type PlexMeta = { MediaContainer?: { Metadata?: { Media?: { Part?: { Stream?: PlexStream[] }[] }[] }[] } }
+
+/** A track's audio stream (its loudness is Plex's analysis of it) and lyrics stream (a timed
+ * file before plain text), from its metadata: asked once a track. */
+function trackStreams(serverId: number, ratingKey: number): Promise<Streams | null> {
+  const key = `${serverId}:${ratingKey}`
+  let found = streams.get(key)
+  if (!found) {
+    found = plexJson(serverId, `/library/metadata/${ratingKey}`)
+      .then((data) => {
+        if (!data) return null
+        const all = ((data as PlexMeta).MediaContainer?.Metadata?.[0]?.Media ?? []).flatMap((m) =>
+          (m.Part ?? []).flatMap((p) => p.Stream ?? []),
+        )
+        const audio = all.find((st) => st.streamType === 2 && st.id != null)
+        const lyrics = all
+          .filter((st) => st.streamType === 4 && (st.key ?? '').startsWith('/library/streams/'))
+          .sort((a, b) => Number((b.codec ?? '').toLowerCase() === 'lrc') - Number((a.codec ?? '').toLowerCase() === 'lrc'))
+        return { audio: audio?.id ?? null, lyrics: lyrics[0]?.key ?? null }
+      })
+      .catch(() => null)
+    if (streams.size > 500) streams.clear()
+    streams.set(key, found)
+    void found.then((f) => f === null && streams.delete(key)) // (asked again next time)
+  }
+  return found
+}
+
+/** A track's loudness along it (dB, `points` of them), from Plex's analysis of its audio (what
+ * Plexamp draws its progress curve with); empty when it hasn't been analysed. */
+export async function plexLevels(serverId: number, ratingKey: number, points = 128): Promise<number[]> {
+  const audio = (await trackStreams(serverId, ratingKey))?.audio
+  if (audio == null) return []
+  const data = (await plexJson(serverId, `/library/streams/${audio}/levels`, { subsample: String(points) }).catch(() => null)) as {
+    MediaContainer?: { Level?: { v?: number | string }[] }
+  } | null
+  return (data?.MediaContainer?.Level ?? []).map((l) => Number(l.v)).filter((v) => Number.isFinite(v))
+}
+
+/** A track's lyrics file (LRC or text) from Plex, or null. */
+export async function plexLyricsText(serverId: number, ratingKey: number): Promise<string | null> {
+  const key = (await trackStreams(serverId, ratingKey))?.lyrics
+  const d = key ? await prepareDirect(serverId) : null
+  if (!key || !d) return null
+  const resp = await fetch(`${d.base}${key}?X-Plex-Token=${encodeURIComponent(d.token)}`, { mode: 'cors', credentials: 'omit' })
+  return resp.ok ? resp.text() : null
+}
+
 /** This player's name in Plex: the one Plekstender makes its queues as, so Plex sees one
  * player for its queue, its plays and its conversions. */
 const clientId = (d: Direct) => `${d.client}-${playerId()}`
@@ -163,4 +226,5 @@ export function staleDirect(serverId: number): void {
 export function resetDirect(): void {
   found = null
   finding = null
+  streams.clear()
 }

@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { plexLevels, plexLyricsText } from '../player/plexDirect'
+import { parseLyrics, RANK } from '../player/lyricsParse'
 import { api, unwrap, type Schemas } from './client'
 
 export type QueueItem = Schemas['QueueItemOut']
@@ -84,34 +86,44 @@ export function fetchItemRadio(serverId: number, ratingKey: number): Promise<Sta
 
 export type Lyrics = Schemas['LyricsOut']
 
-/** A song's loudness along it (dB), from Plex's analysis; empty when it has none. */
-function fetchLevels(serverId: number, ratingKey: number): Promise<number[]> {
-  return unwrap(
-    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/levels', {
-      params: { path: { server_id: serverId, rating_key: ratingKey } },
-    }),
-  ).then((r) => r.levels)
-}
-
-/** A song's loudness curve, for the progress lines (none while it loads, or when Plex has
- * none). */
+/** A track's loudness curve, for the progress lines (none while it loads, or when Plex has
+ * none): straight from Plex. */
 export function useLevels(serverId: number | null, ratingKey: number | undefined) {
   return useQuery({
     queryKey: ['player', serverId, 'levels', ratingKey],
-    queryFn: () => fetchLevels(serverId!, ratingKey!),
+    queryFn: () => plexLevels(serverId!, ratingKey!),
     enabled: ratingKey !== undefined && serverId !== null,
     staleTime: Infinity,
     retry: false,
   })
 }
 
-/** A song's lyrics (timed by the word or the line, plain, or none). */
-export function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
+const NO_LYRICS: Lyrics = { kind: 'none', lines: [] }
+
+/** A track's lyrics in its own files, which Plekstender reads (Plex doesn't read Lyricsfiles,
+ * and may not have the rest): none without the music folder mapped. */
+function fileLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
   return unwrap(
-    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/lyrics', {
+    api.GET('/api/servers/{server_id}/player/tracks/{rating_key}/file-lyrics', {
       params: { path: { server_id: serverId, rating_key: ratingKey } },
     }),
   )
+}
+
+/** A track's lyrics from Plex (a stream of its file), read here. */
+async function plexLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
+  const text = await plexLyricsText(serverId, ratingKey)
+  return text === null ? NO_LYRICS : parseLyrics(text)
+}
+
+/** A track's lyrics (timed by the word or the line, plain, or none): the best of its own
+ * files' (from Plekstender, when it's there) and Plex's, the files' when they're as good. */
+export async function fetchLyrics(serverId: number, ratingKey: number): Promise<Lyrics> {
+  const [files, plex] = await Promise.all([
+    fileLyrics(serverId, ratingKey).catch(() => NO_LYRICS),
+    plexLyrics(serverId, ratingKey).catch(() => NO_LYRICS),
+  ])
+  return RANK.indexOf(plex.kind) < RANK.indexOf(files.kind) ? plex : files
 }
 
 /** Move an item to after another (null: to the start). */

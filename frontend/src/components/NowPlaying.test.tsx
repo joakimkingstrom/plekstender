@@ -42,7 +42,7 @@ beforeEach(() => {
       // (The way to Plex, where the music comes from: one address, a token.)
       if (url.endsWith('/player/direct'))
         return json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't', client: 'srv' })
-      if (url.endsWith('/lyrics'))
+      if (url.endsWith('/file-lyrics'))
         return json({
           kind: 'synced',
           lines: [

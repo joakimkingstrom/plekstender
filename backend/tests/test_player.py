@@ -414,77 +414,10 @@ async def test_queue_songs_carry_their_cover_colour(app: FastAPI, plex: FakePlex
     ]
 
 
-async def test_levels(app: FastAPI, plex: FakePlex) -> None:
-    """A song's loudness along it, from Plex's analysis of its audio stream (asked once);
-    none when it hasn't been analysed."""
-    owner, sid = await owner_with_library(app, plex)
-    track = plex.library.items[300]
-    part = track["Media"][0]["Part"][0]
-    plex.library.details[300] = {
-        "Media": [{"Part": [{**part, "Stream": [{"streamType": 2, "id": 7300, "codec": "flac"}]}]}]
-    }
-    asked: list[str] = []
-
-    def levels(request: httpx.Request) -> httpx.Response:
-        asked.append(f"{request.url.path}?{request.url.query.decode()}")
-        if not request.url.path.startswith("/library/streams/7300/"):
-            return httpx.Response(404)
-        values = [{"v": -40.5}, {"v": "-12.25"}, {"v": -6}]
-        return httpx.Response(200, json={"MediaContainer": {"size": 3, "Level": values}})
-
-    plex.router.get(url__regex=r".*/library/streams/\d+/levels").mock(side_effect=levels)
-    url = f"/api/servers/{sid}/player/tracks/300/levels"
-    resp = await owner.get(url)
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == {"levels": [-40.5, -12.25, -6.0]}
-    assert asked == ["/library/streams/7300/levels?subsample=128"]
-    await owner.get(url)
-    assert len(asked) == 1  # (kept)
-    # No audio stream with an id (or nothing analysed): none.
-    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/levels")
-    assert none.json() == {"levels": []}
-    assert (await owner.get(f"/api/servers/{sid}/player/tracks/999/levels")).status_code == 404
-
-
-async def test_lyrics(app: FastAPI, plex: FakePlex) -> None:
-    """A song's lyrics, from its lyrics stream on Plex; none when it has none."""
-    owner, sid = await owner_with_library(app, plex)
-    track = plex.library.items[300]
-    plex.library.details[300] = {
-        "Media": [
-            {
-                "Part": [
-                    {
-                        **track["Media"][0]["Part"][0],
-                        "Stream": [
-                            {"streamType": 4, "codec": "txt", "key": "/library/streams/8300"},
-                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9300"},
-                        ],
-                    }
-                ]
-            }
-        ]
-    }
-    files = {"9300": "[00:01.00]Rain down\n[00:04.00]On me", "8300": "Rain down\nOn me"}
-    plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
-        side_effect=lambda r: httpx.Response(200, text=files[r.url.path.rsplit("/", 1)[1]])
-    )
-    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
-    assert resp.status_code == 200, resp.text
-    assert resp.json() == {
-        "kind": "synced",
-        "lines": [
-            {"time_ms": 1000, "text": "Rain down", "words": []},
-            {"time_ms": 4000, "text": "On me", "words": []},
-        ],
-    }
-    none = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
-    assert none.json() == {"kind": "none", "lines": []}
-
-
 async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Path) -> None:
-    """With the music folder mapped, a song's own lyrics first (a word-synced Lyricsfile, which
-    Plex doesn't read); Plex's only when the files have nothing timed."""
+    """With the music folder mapped, a track's own lyrics (a word-synced Lyricsfile, which
+    Plex doesn't read; plain text beside another); none without. Plex's own the player reads
+    from Plex itself, so Plex isn't asked."""
     from sqlalchemy import update
 
     from plekstender.db.models import MediaFile
@@ -517,22 +450,8 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
     asked = plex.router.get(url__regex=r".*/library/streams/\d+$").mock(
         return_value=httpx.Response(200, text="[00:02.00]From Plex")
     )
-    plex.library.details[301] = {
-        "Media": [
-            {
-                "Part": [
-                    {
-                        **plex.library.items[301]["Media"][0]["Part"][0],
-                        "Stream": [
-                            {"streamType": 4, "codec": "lrc", "key": "/library/streams/9301"}
-                        ],
-                    }
-                ]
-            }
-        ]
-    }
 
-    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
+    resp = await owner.get(f"/api/servers/{sid}/player/tracks/300/file-lyrics")
     assert resp.json() == {
         "kind": "word",
         "lines": [
@@ -547,11 +466,17 @@ async def test_lyrics_from_the_files(app: FastAPI, plex: FakePlex, tmp_path: Pat
             {"time_ms": 4000, "text": "On me", "words": []},
         ],
     }
+    plain = await owner.get(f"/api/servers/{sid}/player/tracks/301/file-lyrics")
+    assert plain.json() == {
+        "kind": "plain",
+        "lines": [{"time_ms": None, "text": "Just words", "words": []}],
+    }
+    # A track with no file of its own known: none. Plex is never asked.
+    none = await owner.get(f"/api/servers/{sid}/player/tracks/302/file-lyrics")
+    assert none.json() == {"kind": "none", "lines": []}
     assert not asked.called
-    # Only plain words in the files: Plex's timed ones are better.
-    resp = await owner.get(f"/api/servers/{sid}/player/tracks/301/lyrics")
-    assert resp.json()["kind"] == "synced"
-    assert asked.called
+    gone = await owner.get(f"/api/servers/{sid}/player/tracks/300/lyrics")
+    assert gone.status_code == 404
 
 
 async def test_home_hubs(app: FastAPI, plex: FakePlex) -> None:

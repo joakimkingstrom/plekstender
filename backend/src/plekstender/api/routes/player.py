@@ -44,7 +44,6 @@ from plekstender.api.schemas import (
     DirectConnection,
     HubItemOut,
     HubOut,
-    LevelsOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
@@ -73,11 +72,9 @@ from plekstender.db.models import (
 )
 from plekstender.library.queries import visible
 from plekstender.player import transcode
-from plekstender.player.lyrics import RANK
 from plekstender.player.lyrics import Kind as LyricsKind
 from plekstender.player.lyrics import Line as LyricLine
 from plekstender.player.lyrics import from_files as lyrics_from_files
-from plekstender.player.lyrics import parse as parse_lyrics
 from plekstender.player.queues import (
     Queue,
     QueueOrderError,
@@ -694,64 +691,19 @@ async def recently_played(
     ]
 
 
-# A song's levels, by (server, song): they don't change, and every now playing asks.
-_levels: dict[tuple[int, int], list[float]] = {}
-
-
-@router.get("/tracks/{rating_key}/levels", response_model=LevelsOut)
-async def levels(
+@router.get("/tracks/{rating_key}/file-lyrics", response_model=LyricsOut)
+async def file_lyrics(
     server_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> LevelsOut:
-    """A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-    with): none when it hasn't been analysed."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    await visible_track(db, user, us, rating_key)
-    key = (us.server_id, rating_key)
-    if key not in _levels:
-        try:
-            found = await client.levels(rating_key)
-        except PlexError as exc:
-            raise _plex_failed(exc) from exc
-        if len(_levels) > 2000:  # (the oldest go)
-            for old in list(_levels)[:500]:
-                del _levels[old]
-        _levels[key] = found or []
-    return LevelsOut(levels=_levels[key])
-
-
-@router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
-async def lyrics(
-    server_id: int,
-    rating_key: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
 ) -> LyricsOut:
-    """A song's lyrics, timed by the word or the line, or plain: from its own files when the
-    music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-    from Plex."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    """A track's lyrics from its own files (a Lyricsfile, an LRC or text file beside it, or its
+    tags), when the music folder is mapped: Plex doesn't read Lyricsfiles, and may not have the
+    rest. The player gets Plex's own lyrics straight from Plex, and shows the better of the two."""
+    us = await get_user_server(db, user, server_id)
     await visible_track(db, user, us, rating_key)
     kind, lines = await _file_lyrics(db, us.server_id, rating_key)
-    if kind not in ("word", "synced"):
-        try:
-            text = await client.lyrics(rating_key)
-        except PlexError as exc:
-            if kind == "none":
-                raise _plex_failed(exc) from exc
-            text = None
-        if text is not None:
-            plex_kind, plex_lines = parse_lyrics(text)
-            if RANK.index(plex_kind) < RANK.index(kind):
-                kind, lines = plex_kind, plex_lines
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
