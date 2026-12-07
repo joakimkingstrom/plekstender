@@ -63,15 +63,23 @@ describe('Layout', () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     let down = true
     const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } })
+    const rated: unknown[] = []
     const fetch = vi.fn(async (input: Request | string) => {
       if (down) throw new TypeError('Failed to fetch')
       const path = new URL(typeof input === 'string' ? input : input.url, location.origin).pathname
+      if (path === '/api/servers/1/ratings' && typeof input !== 'string') {
+        rated.push(await input.json())
+        return json({ rating_key: 300, item_type: 'track', user_rating: 8 })
+      }
       return path === '/api/servers' ? json([]) : json(me)
     })
     vi.stubGlobal('fetch', fetch)
-    // (The app, signed in to Plex; and what Play kept the last time Plekstender answered.)
+    // (The app, signed in to Plex; and what Play kept the last time Plekstender answered,
+    // and a rating made while it was away.)
     ;(window as { plekstender?: unknown }).plekstender = { native: { version: 4, plexDirect: async () => null } }
     localStorage.setItem('plekstender-kept', JSON.stringify({ me, servers: [], at: Date.now() }))
+    const at = '2026-12-07T10:00:00.000Z'
+    localStorage.setItem('plekstender-kept-ratings', JSON.stringify([{ user: 1, serverId: 1, ratingKey: 300, rating: 8, at }]))
     phone(false)
     renderAt('/play/radios')
     expect(await screen.findByText('Plex search')).toBeInTheDocument()
@@ -86,6 +94,9 @@ describe('Layout', () => {
     await vi.advanceTimersByTimeAsync(60_000)
     expect(await screen.findByText('Play home')).toBeInTheDocument()
     expect(screen.queryByText(/Plekstender can’t be reached/)).not.toBeInTheDocument()
+    // And it's sent what was rated meanwhile.
+    await waitFor(() => expect(rated).toEqual([{ rating_key: 300, rating: 8, rated_at: at }]))
+    expect(localStorage.getItem('plekstender-kept-ratings')).toBeNull()
     vi.useRealTimers()
   })
 

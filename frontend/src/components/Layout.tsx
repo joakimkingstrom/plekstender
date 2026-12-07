@@ -33,7 +33,8 @@ import { NowPlayingBar } from './NowPlayingBar'
 import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
-import { useActiveServer } from '../api/library'
+import { sendKeptRatings } from '../api/keptRatings'
+import { libraryKeys, useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
 import { GetStarted } from './GetStarted'
 import { TourHost, TourOffer } from './Tour'
@@ -216,6 +217,14 @@ export function Layout() {
   useEffect(() => {
     if (unreachable && !away && canGoAway()) goAway(qc)
   }, [unreachable, away, qc])
+  // Ratings made away (in Plex already) go to Plekstender once it answers (api/keptRatings).
+  const meId = me?.id
+  useEffect(() => {
+    if (away || unreachable || meId === undefined) return
+    void sendKeptRatings(meId).then((sent) => {
+      for (const serverId of sent) void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })
+    })
+  }, [away, unreachable, meId, qc])
   // The engine follows the fade settings.
   useEffect(
     () =>

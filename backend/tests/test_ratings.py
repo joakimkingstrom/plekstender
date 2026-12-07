@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import random
 from collections import Counter
 
@@ -393,3 +394,53 @@ async def test_undo_one_rating(app: FastAPI, plex: FakePlex) -> None:
         await db.execute(text("UPDATE user_item_state SET user_rating = 2 WHERE rating_key = 304"))
         await db.commit()
     assert (await listed())[304]["undoable"] is False
+
+
+@pytest.mark.db
+async def test_a_rating_sent_later(app: FastAPI, plex: FakePlex) -> None:
+    """Made in Play while Plekstender couldn't be reached (already in Plex), sent once it's
+    back: kept as of when it was made, unless it's been rated since or a sync brought it."""
+    owner, sid = await owner_with_library(app, plex)
+    base = f"/api/servers/{sid}/ratings"
+
+    async def later(key: int, rating: float | None, at: str) -> httpx.Response:
+        resp = await owner.post(
+            base, json={"rating_key": key, "rating": rating, "rated_at": at}, headers=CSRF
+        )
+        assert resp.status_code == 200, resp.text
+        return resp
+
+    async def listed() -> dict[int, dict]:
+        return {i["rating_key"]: i for i in (await owner.get(base)).json()["items"]}
+
+    await later(303, 6, "2026-12-07T10:00:00Z")
+    lucky = (await listed())[303]
+    assert (lucky["user_rating"], lucky["undo_to"]) == (6, None)
+    assert lucky["rated_at"].startswith("2026-12-07T10:00:00")
+    assert plex.library.rates[-1] == ("srv-owner", 303, 6.0)
+
+    # Rated since (here, just now): an older one changes nothing.
+    now = await owner.post(base, json={"rating_key": 303, "rating": 7}, headers=CSRF)
+    assert now.status_code == 200, now.text
+    rates = len(plex.library.rates)
+    resp = await later(303, 2, "2026-12-07T11:00:00Z")
+    assert resp.json()["user_rating"] == 7
+    assert len(plex.library.rates) == rates
+
+    # A sync brought it from Plex already: nothing to do (and no undo to the same).
+    async with get_sessionmaker()() as db:
+        await db.execute(
+            text(
+                "UPDATE user_item_state SET user_rating = 8, last_rated_at = :at"
+                " WHERE rating_key = 304"
+            ),
+            {"at": dt.datetime(2026, 12, 7, 12, 0, 30, tzinfo=dt.UTC)},
+        )
+        await db.commit()
+    await later(304, 8, "2026-12-07T12:00:00Z")
+    assert len(plex.library.rates) == rates
+    assert (await listed())[304]["undoable"] is False
+
+    # A clock that's fast: never later than now.
+    await later(202, 4, "2099-01-01T00:00:00Z")
+    assert (await listed())[202]["rated_at"] < "2099"

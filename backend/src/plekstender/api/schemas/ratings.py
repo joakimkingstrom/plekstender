@@ -42,6 +42,10 @@ class RateItemOut(BaseModel):
 class RatingIn(BaseModel):
     rating_key: int
     rating: int | None = Field(ge=0, le=10, description="0-10 (half stars = 1); None clears.")
+    rated_at: dt.datetime | None = Field(
+        default=None,
+        description="When it was rated, for one sent later (made while Plekstender was away).",
+    )
 
 
 class RatingOut(BaseModel):

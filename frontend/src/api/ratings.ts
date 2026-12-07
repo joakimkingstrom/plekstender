@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, unwrap, type Schemas } from './client'
+import { rateItem } from './keptRatings'
 import { libraryKeys } from './library'
 
 export type RateKind = Schemas['RateQueueIn']['kind']
@@ -110,8 +111,7 @@ export function useRateQueue(
 export function useRate(serverId: number) {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: (body: { rating_key: number; rating: number | null }) =>
-      unwrap(api.POST('/api/servers/{server_id}/ratings', { params: { path: { server_id: serverId } }, body })),
+    mutationFn: (body: { rating_key: number; rating: number | null }) => rateItem(serverId, body.rating_key, body.rating),
     onSuccess: () => qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) }),
   })
 }

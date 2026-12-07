@@ -13760,6 +13760,11 @@ export interface components {
              * @description 0-10 (half stars = 1); None clears.
              */
             rating: number | null;
+            /**
+             * Rated At
+             * @description When it was rated, for one sent later (made while Plekstender was away).
+             */
+            rated_at?: string | null;
         };
         /** RatingOut */
         RatingOut: {

@@ -15,6 +15,11 @@ class NotRateable(LookupError):
     pass
 
 
+# A rating sent later counts as rated since when the mirror's is newer by more than this (Plex
+# stamps it as it's saved, a moment after Play's own time, and clocks differ a little).
+LATER_SLACK = dt.timedelta(minutes=2)
+
+
 async def set_rating(
     db: AsyncSession,
     client: PlexServerClient,
@@ -23,11 +28,20 @@ async def set_rating(
     server_id: int,
     rating_key: int,
     rating: float | None,
-) -> tuple[UserItemState, RatingEvent]:
-    """Rate an item the user can see (0-10, None clears). Plex first, then the mirror."""
+    rated_at: dt.datetime | None = None,
+) -> tuple[UserItemState, RatingEvent | None]:
+    """Rate an item the user can see (0-10, None clears). Plex first, then the mirror.
+
+    `rated_at`: when it was rated, for a rating sent later (one made in Play while Plekstender
+    couldn't be reached, already in Plex). Nothing changes (no event) when it's been rated
+    since, or when the mirror has it already (a sync brought it from Plex)."""
     state = await db.get(UserItemState, (user_id, server_id, rating_key))
     if state is None:
         raise NotRateable(rating_key)
+    if rated_at is not None:
+        last = state.last_rated_at
+        if (last is not None and last > rated_at + LATER_SLACK) or state.user_rating == rating:
+            return state, None
     await client.rate(rating_key, rating)
     event = RatingEvent(
         user_id=user_id,
@@ -38,9 +52,11 @@ async def set_rating(
         new_rating=rating,
         old_rated_at=state.last_rated_at,
     )
+    if rated_at is not None:
+        event.created_at = rated_at
     db.add(event)
     state.user_rating = rating
-    state.last_rated_at = dt.datetime.now(dt.UTC)
+    state.last_rated_at = rated_at or dt.datetime.now(dt.UTC)
     await db.commit()
     return state, event
 
