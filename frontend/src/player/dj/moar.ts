@@ -72,7 +72,8 @@ function byArtist(tracks: TableTrack[], song: TableTrack, leftOut: Set<number>, 
     at,
   )
   if (!keys.length) return null
-  const chosen = mine.find((t) => t.key === keys[Math.floor(rng() * keys.length)])!
+  const pick = keys[Math.floor(rng() * keys.length)] // (drawn once, not once per track looked at)
+  const chosen = mine.find((t) => t.key === pick)!
   return { rating_key: chosen.key, title: chosen.title, artist: chosen.artistName }
 }
 
