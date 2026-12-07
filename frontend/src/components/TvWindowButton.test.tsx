@@ -41,6 +41,22 @@ it('opens the TV window at once, except on a Mac the first time: then it says ho
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })
 
+it('says the desktop app puts it on the TV by itself (its bridge 3), and to drag it there before that', () => {
+  vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(MAC)
+  vi.stubGlobal('plekstender', { native: { version: 3 } })
+  render(<TvWindowButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show it in a TV window' }))
+  const help = screen.getByRole('dialog', { name: 'Showing it on a TV' })
+  expect(help).toHaveTextContent('goes to the TV by itself, full screen')
+  expect(help).not.toHaveTextContent('Drag the window')
+  cleanup()
+  localStorage.clear()
+  vi.stubGlobal('plekstender', { native: { version: 2 } })
+  render(<TvWindowButton />)
+  fireEvent.click(screen.getByRole('button', { name: 'Show it in a TV window' }))
+  expect(screen.getByRole('dialog', { name: 'Showing it on a TV' })).toHaveTextContent('Drag the window to the TV')
+})
+
 it('has no AirPlay help elsewhere', () => {
   vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
   render(<TvWindowButton />)

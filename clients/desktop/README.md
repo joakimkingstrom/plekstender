@@ -12,6 +12,7 @@ Your server's Play in an app of its own, for macOS, Windows and Linux. The app a
 
 - **Notifications** when a track starts (with its cover) and when the music's paused. Each can be turned off in the menu.
 - **The tray** (the menu bar on a Mac), showing what's playing, with the controls and stars.
+- **The TV window on a TV**: Play's TV window (what's playing, karaoke, sing-along) goes full screen by itself on a display that isn't Play's, and onto one as it's added. On a Mac that's how an Apple TV gets the picture over AirPlay, nothing from the server: Control Centre → Screen Mirroring → the Apple TV, **Use as separate display**; the sound goes with it. **Playback → TV window** in the menu chooses the display, or a window, and on a Mac opens the settings where an Apple TV is added as a display.
 - **Keeps playing** when the window's closed, if you want it to. That's on by default; quit from the tray or the menu.
 - **Back and forward as in a browser**: the header's arrows, ⌘[ and ⌘] (Ctrl+[ and Ctrl+] elsewhere), ⌘← and ⌘→ (Alt+← and Alt+→), a mouse's back and forward buttons, and swiping sideways on a trackpad (two fingers, or three when macOS is set to that).
 - **Reload keeps the music playing**: the header's reload button or ⌘R (Ctrl+R) fetches everything again and draws the page afresh, while the player carries on. When your server has a new version, or with ⇧⌘R (Reload fully), the whole page loads again and the music carries on where it was once it has.
@@ -22,6 +23,7 @@ It's a shell around your server's own Play (`/play`): everything else is your se
 
 - `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
 - `src/preload.ts`: the only code inside the window. On your server's pages it gives Play the bridge, `window.plekstender.native`. Play's side is `frontend/src/player/native.ts`: it tells the app what's playing and does what the app asks.
+- `src/tvScreen.ts`: which display the TV window goes to, and the TV window menu. The app keeps the TV window itself (`openTv` in `main.ts`): Play's `window.open('/tv')` comes to it.
 - `src/navigation.ts`: back, forward and Reload in the window. Play does most of it (`frontend/src/appNavigation.ts` and `frontend/src/reload.ts`); the app tells it where the window can go, and sends it ⌘R once Play has said it handles it (the bridge's version 2).
 - `src/bridge.ts`: the bridge's types and version. A new version of the app can add to the bridge; Play checks the version before it uses anything new.
 - `src/connect/`: the screen that asks for your server's address. It shows on the first start, from **Change server…**, and when the server doesn't answer.

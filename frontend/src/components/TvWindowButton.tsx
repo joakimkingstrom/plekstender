@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { nativeBridge } from '../player/native'
 import { isMac, openTvWindow, TV_WINDOW_ICON, useTvWindowOpen } from '../player/tv'
 import { Tooltip } from './Tooltip'
 import { Button } from './ui'
@@ -75,8 +76,13 @@ export function TvWindowButton() {
   )
 }
 
-/** How to show the TV window on a TV with AirPlay, from a Mac: as a separate display. */
+/** Whether the desktop app puts the TV window on a TV by itself (its bridge's version 3). */
+const appPlacesIt = () => (nativeBridge()?.version ?? 0) >= 3
+
+/** How to show the TV window on a TV with AirPlay, from a Mac: as a separate display. (In the
+ * desktop app, the window then goes to the TV by itself, full screen.) */
 function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
+  const app = appPlacesIt()
   return (
     <div
       role="dialog"
@@ -86,7 +92,10 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
       <p className="font-semibold">Showing it on a TV</p>
       <p className="mt-1.5 text-muted">
         To show it on a TV with AirPlay, choose <b className="text-text">Use as separate display</b>, not Mirror. You keep using your Mac
-        while the TV shows only what&rsquo;s playing. Then drag the window to the TV and double-click it for full screen.
+        while the TV shows only what&rsquo;s playing, and the sound goes with it.{' '}
+        {app
+          ? 'The TV window goes to the TV by itself, full screen (Playback → TV window in the menu bar chooses where).'
+          : 'Then drag the window to the TV and double-click it for full screen.'}
       </p>
       <ol className="mt-3 grid grid-cols-3 gap-3 text-xs text-muted">
         <li>
@@ -99,7 +108,9 @@ function AirPlayHelp({ onOpen }: { onOpen: () => void }) {
         </li>
         <li>
           <OnTheTv />
-          <span className="mt-1.5 block">3. Drag the window to the TV, then double-click it</span>
+          <span className="mt-1.5 block">
+            {app ? '3. It goes to the TV by itself' : '3. Drag the window to the TV, then double-click it'}
+          </span>
         </li>
       </ol>
       <div className="mt-4 flex justify-end">
