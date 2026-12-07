@@ -5,7 +5,7 @@ setting keeps "as the file is" and the MP3 bitrates; "CD quality" (FLAC that Ple
 is gone. Whoever had chosen it gets MP3 at 320 kbps, the closest left.
 
 Revision ID: a7c3e9f1b250
-Revises: d1f6b3c8e479
+Revises: b8d2f4a6c913
 Create Date: 2026-12-07 12:00:00.000000
 """
 
@@ -14,7 +14,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "a7c3e9f1b250"
-down_revision: str | None = "d1f6b3c8e479"
+down_revision: str | None = "b8d2f4a6c913"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
