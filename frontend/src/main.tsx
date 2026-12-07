@@ -87,6 +87,26 @@ const { DiscoverPage } = pages(() => import('./pages/DiscoverPage'), 'DiscoverPa
 const { TagEditingPage } = pages(() => import('./pages/TagEditingPage'), 'TagEditingPage')
 const { TagPage } = pages(() => import('./pages/TagPage'), 'TagPage')
 const { TvPage } = pages(() => import('./pages/TvPage'), 'TvPage')
+const {
+  PlexAlbumPage,
+  PlexAlbumsPage,
+  PlexArtistPage,
+  PlexArtistsPage,
+  PlexPlaylistPage,
+  PlexPlaylistsPage,
+  PlexRadiosPage,
+  PlexSearchPage,
+} = pages(
+  () => import('./pages/PlexPages'),
+  'PlexAlbumPage',
+  'PlexAlbumsPage',
+  'PlexArtistPage',
+  'PlexArtistsPage',
+  'PlexPlaylistPage',
+  'PlexPlaylistsPage',
+  'PlexRadiosPage',
+  'PlexSearchPage',
+)
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -142,6 +162,15 @@ const router = createBrowserRouter([
         ],
       },
       { path: 'play', element: <PlayHomePage /> },
+      // Play's Plex pages: straight from Plex, when Plekstender can't be reached (away.ts).
+      { path: 'plex', element: <PlexSearchPage /> },
+      { path: 'plex/artists', element: <PlexArtistsPage /> },
+      { path: 'plex/artists/:key', element: <PlexArtistPage /> },
+      { path: 'plex/albums', element: <PlexAlbumsPage /> },
+      { path: 'plex/albums/:key', element: <PlexAlbumPage /> },
+      { path: 'plex/playlists', element: <PlexPlaylistsPage /> },
+      { path: 'plex/playlists/:key', element: <PlexPlaylistPage /> },
+      { path: 'plex/radios', element: <PlexRadiosPage /> },
       { path: 'play/tracks', element: <TracksPage /> },
       { path: 'play/share', element: <ShareMixesPage /> },
       { path: 'play/collections', element: <PlayCollectionsPage /> },
