@@ -1,7 +1,6 @@
 """Plekstender's radio: the stations (four ready-made, given out once, each with a picture in
-a playlist image look), and the engine's next
-songs (never one already played, what's left out stays out, the bridge's songs leading the
-way, the energy arc)."""
+a playlist image look), and a station's source for the player's DJ (which picks in the
+player)."""
 
 from __future__ import annotations
 
@@ -11,31 +10,10 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from plekstender.player.guest_dj import evenly
-from plekstender.player.radio import arc_energy, bridge_length
 from plekstender.playlists import images
 from tests.fakes import CSRF, FakePlex
 from tests.test_playlist_art import bundled_font  # noqa: F401 - (a fixture, used by name)
 from tests.test_sync import owner_with_library
-
-
-def test_the_arc_and_the_bridge() -> None:
-    # Calmer at the start, loud after half an hour, back down a quarter of an hour later.
-    assert arc_energy(0) == -1
-    assert arc_energy(30 * 60) == 2
-    assert arc_energy(45 * 60) == -1
-    assert arc_energy(15 * 60) in (0, 1)
-    # A short way between two songs: a song or two; a long way: up to five.
-    assert [bridge_length(n) for n in (0, 1, 3, 8, 15, 25, 60)] == [0, 1, 1, 2, 3, 4, 5]
-    # The person's range: spread over it by how far apart (never more than the path has).
-    paths = (1, 3, 8, 15, 25, 60)
-    assert [bridge_length(n, 0, 7) for n in paths] == [1, 1, 3, 4, 6, 7]
-    assert [bridge_length(n, 1, 5) for n in paths] == [1, 2, 3, 3, 4, 5]
-    assert [bridge_length(n, 0, 1) for n in paths] == [0, 0, 0, 1, 1, 1]
-    assert [bridge_length(n, 2, 2) for n in paths] == [1, 2, 2, 2, 2, 2]
-    assert evenly([1, 2, 3, 4, 5, 6], 2) == [2, 4]
-    assert evenly([1, 2], 5) == [1, 2]
-    assert evenly([], 3) == []
 
 
 @pytest.mark.db
@@ -71,50 +49,6 @@ async def test_stations(app: FastAPI, plex: FakePlex) -> None:
     assert edited.json()["dj"] == "arc"
     assert [s["name"] for s in (await owner.get(url)).json()][-1] == "Calm, no Radiohead"
     assert (await owner.put(f"{url}/999999", json=body, headers=CSRF)).status_code == 404
-
-
-@pytest.mark.db
-async def test_next_songs(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    url = f"/api/servers/{sid}/radio/next"
-    library = {"source": {"kind": "library"}, "dj": "none"}
-
-    got = await owner.post(url, json={"station": library, "count": 3}, headers=CSRF)
-    assert got.status_code == 200, got.text
-    songs = [s["rating_key"] for s in got.json()["songs"]]
-    assert len(songs) == 3 and len(set(songs)) == 3
-
-    # Never one already played.
-    again = await owner.post(
-        url, json={"station": library, "history": songs, "count": 2}, headers=CSRF
-    )
-    assert not set(songs) & {s["rating_key"] for s in again.json()["songs"]}
-
-    # What's left out stays out: no Radiohead (artist 100).
-    calm = {**library, "left_out": [{"kind": "artist", "key": 100, "name": "Radiohead"}]}
-    left = await owner.post(url, json={"station": calm, "count": 5}, headers=CSRF)
-    artists = {s["artist"] for s in left.json()["songs"]}
-    assert artists and "Radiohead" not in artists
-
-
-@pytest.mark.db
-async def test_the_bridge_leads_the_way(app: FastAPI, plex: FakePlex) -> None:
-    owner, sid = await owner_with_library(app, plex)
-    # Nothing sounds like Paranoid Android, so the next song comes from anywhere, and the
-    # sonic path from it to that song gives the songs between.
-    plex.library.nearest[300] = []
-    for end in (301, 302, 303, 304, 305):  # (whichever it picks)
-        plex.library.paths[(300, end)] = [300, *[k for k in (303, 304, 301) if k != end], end]
-    station = {"source": {"kind": "library"}, "dj": "bridge"}
-    got = await owner.post(
-        f"/api/servers/{sid}/radio/next",
-        json={"station": station, "history": [300], "count": 1},
-        headers=CSRF,
-    )
-    songs = got.json()["songs"]
-    assert songs[-1]["bridge"] is False  # the pick, after the songs leading to it
-    assert songs[0]["bridge"] is True and len(songs) >= 2
-    assert 300 not in {s["rating_key"] for s in songs}
 
 
 @pytest.mark.db
@@ -224,13 +158,14 @@ async def test_not_heard_in_ten_years(
         "Not heard in 10 years",
         "unheard",
     )
+    # Playing those tracks.
     got = await owner.post(
-        f"/api/servers/{sid}/radio/next",
-        json={"station": {"source": {"kind": "unheard"}, "dj": "none"}, "count": 2},
+        f"/api/servers/{sid}/radio/source",
+        json={"source": {"kind": "unheard"}, "dj": "none"},
         headers=CSRF,
     )
     assert got.status_code == 200, got.text
-    assert sorted(s["rating_key"] for s in got.json()["songs"]) == sorted(keys)
+    assert sorted(got.json()["keys"]) == sorted(keys)
 
     # Deleted, it stays gone.
     await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)

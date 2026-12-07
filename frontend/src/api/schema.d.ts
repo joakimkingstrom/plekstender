@@ -2518,27 +2518,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/moar": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Moar Pick
-         * @description The song MOAR! adds after this one, by the person's MOAR! settings (it's remembered,
-         *     and left out for 30 days). 404: nothing new to add.
-         */
-        post: operations["moar_pick_api_servers__server_id__player_moar_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/servers/{server_id}/player/moar/seen": {
         parameters: {
             query?: never;
@@ -2677,48 +2656,6 @@ export interface paths {
          *     picks from them, and the track table.
          */
         post: operations["station_source_api_servers__server_id__radio_source_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/radio/next": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Next Songs
-         * @description The next songs for a station (sent as it is, so a draft or changed dials play too),
-         *     going on from what it has played.
-         */
-        post: operations["next_songs_api_servers__server_id__radio_next_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/radio/dj": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Dj Songs
-         * @description A DJ on what's playing (an album, a playlist, tracks): its tracks to go right after the
-         *     one that just started (none when it has nothing to add there).
-         */
-        post: operations["dj_songs_api_servers__server_id__radio_dj_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10043,25 +9980,6 @@ export interface components {
             /** Tracks */
             tracks: number;
         };
-        /**
-         * GuestDjIn
-         * @description A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
-         *     right after it), the next of yours after it (for the sonic paths), and what's in the queue
-         *     (not played again).
-         */
-        GuestDjIn: {
-            /**
-             * Dj
-             * @enum {string}
-             */
-            dj: "bridge" | "stretch" | "gemini" | "freeze" | "contempo" | "groupie";
-            /** After */
-            after: number;
-            /** Next */
-            next?: number | null;
-            /** Avoid */
-            avoid?: number[];
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -11998,25 +11916,6 @@ export interface components {
             /** Rating Key */
             rating_key: number;
         };
-        /**
-         * MoarIn
-         * @description The song playing, and the songs already in the queue around it (not picked again).
-         */
-        MoarIn: {
-            /** Rating Key */
-            rating_key: number;
-            /** Exclude */
-            exclude?: number[];
-        };
-        /** MoarOut */
-        MoarOut: {
-            /** Rating Key */
-            rating_key: number;
-            /** Title */
-            title: string;
-            /** Artist */
-            artist: string | null;
-        };
         /** MoarSeenOut */
         MoarSeenOut: {
             /**
@@ -13638,53 +13537,6 @@ export interface components {
             rating_key: number;
             /** @description A cover (Cover songs): whose song it is. */
             cover_of: components["schemas"]["CoverOf"];
-        };
-        /**
-         * RadioNextIn
-         * @description The next songs for a station: what it is, what it has played (oldest first, so the
-         *     last is the song to go on from), and how long it has been on.
-         */
-        RadioNextIn: {
-            station: components["schemas"]["StationSpec"];
-            /** History */
-            history?: number[];
-            /**
-             * Count
-             * @default 5
-             */
-            count: number;
-            /**
-             * Elapsed S
-             * @description For the energy arc.
-             * @default 0
-             */
-            elapsed_s: number;
-        };
-        /** RadioNextOut */
-        RadioNextOut: {
-            /** Songs */
-            songs: components["schemas"]["RadioSong"][];
-            /**
-             * Close
-             * @description The bridge DJ put nothing in because the two already sound close enough (rather than finding nothing).
-             * @default false
-             */
-            close: boolean;
-        };
-        /** RadioSong */
-        RadioSong: {
-            /** Rating Key */
-            rating_key: number;
-            /** Title */
-            title: string;
-            /** Artist */
-            artist: string | null;
-            /**
-             * Bridge
-             * @description Put in by the DJ, to lead the way.
-             * @default false
-             */
-            bridge: boolean;
         };
         /** RadioStationIn */
         RadioStationIn: {
@@ -21479,41 +21331,6 @@ export interface operations {
             };
         };
     };
-    moar_pick_api_servers__server_id__player_moar_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MoarIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MoarOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     moar_seen_api_servers__server_id__player_moar_seen_get: {
         parameters: {
             query?: never;
@@ -21898,76 +21715,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StationSourceOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    next_songs_api_servers__server_id__radio_next_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RadioNextIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadioNextOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    dj_songs_api_servers__server_id__radio_dj_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GuestDjIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["RadioNextOut"];
                 };
             };
             /** @description Validation Error */

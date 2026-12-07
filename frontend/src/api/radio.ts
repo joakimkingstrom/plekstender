@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { guestSongs } from '../player/dj/guest'
+import { guestSongs, type GuestDj, type RadioSong } from '../player/dj/guest'
 import { nextSongs } from '../player/dj/stations'
 import { api, unwrap, type Schemas } from './client'
 
@@ -39,7 +39,7 @@ export function stationPicture(
   const v = encodeURIComponent(`${st.picture}.${st.picture_preset ?? 'd'}.${(st.picture_colours ?? []).join('')}.${st.name}`)
   return `/api/servers/${serverId}/radio/stations/${st.id}/picture?size=${size}&v=${v}`
 }
-export type RadioSong = Schemas['RadioSong']
+export type { RadioSong } from '../player/dj/guest'
 
 export const radioKeys = { stations: (serverId: number) => ['servers', serverId, 'radio', 'stations'] as const }
 
@@ -82,12 +82,15 @@ export function fetchRadioNext(
   return nextSongs(serverId, station, history.slice(-500), count, Math.max(0, Math.round(elapsedS)))
 }
 
-export type GuestDj = Schemas['GuestDjIn']['dj']
+export type { GuestDj } from '../player/dj/guest'
 
 /** A DJ on what's playing (not a station): its tracks to go right after `after` (one of yours
  * that just started), on the way to `next` (the next of yours). `close`: the bridge put none in
  * because the two already sound close enough (not because it found nothing). */
-export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
+export function fetchGuestDj(
+  serverId: number,
+  body: { dj: GuestDj; after: number; next?: number | null; avoid?: number[] },
+): Promise<{ songs: RadioSong[]; close: boolean }> {
   // (Picked in the player itself: the track table, and Plex for what sounds alike.)
   return guestSongs(serverId, body.dj, body.after, body.next ?? null, body.avoid ?? [])
 }

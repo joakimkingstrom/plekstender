@@ -12,8 +12,12 @@ import { along, closest, draw, heardLately, popularityWeight, type Rng } from '.
  * player itself, from the track table and what Plex says sounds alike.
  */
 
-export type GuestDj = Schemas['GuestDjIn']['dj']
-export type RadioSong = Schemas['RadioSong']
+/** A DJ for anything that plays: the bridge, or one of the Plex DJs (the energy arc needs a
+ * station: it picks by energy). */
+export type GuestDj = Exclude<Schemas['StationSpec']['dj'], 'none' | 'arc' | undefined>
+/** A track a DJ picked: `bridge`, put in by the DJ to lead the way (on a station, the rest are
+ * its picks). */
+export type RadioSong = { rating_key: number; title: string; artist: string | null; bridge: boolean }
 
 export const FREEZE = 2 // tracks like each one, for freeze
 export const STRETCH_MOST = 3 // tracks on a stretch's path

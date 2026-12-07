@@ -311,9 +311,6 @@ class StationRules(BaseModel):
 
 
 StationDj = Literal["none", "bridge", "arc", "stretch", "gemini", "freeze", "contempo", "groupie"]
-# A DJ for anything that plays (an album, a playlist, tracks): Plekstender's bridge, or one of
-# the Plex DJs (as Plexamp has them). The energy arc needs a station: it picks by energy.
-GuestDj = Literal["bridge", "stretch", "gemini", "freeze", "contempo", "groupie"]
 
 
 class StationSpec(BaseModel):
@@ -361,32 +358,11 @@ class RadioStationOut(RadioStationIn):
     )
 
 
-class RadioNextIn(BaseModel):
-    """The next songs for a station: what it is, what it has played (oldest first, so the
-    last is the song to go on from), and how long it has been on."""
-
-    station: StationSpec
-    history: list[int] = Field(default_factory=list, max_length=500)
-    count: int = Field(default=5, ge=1, le=15)
-    elapsed_s: int = Field(default=0, ge=0, description="For the energy arc.")
-
-
 class StationSourceOut(BaseModel):
     """A station's tracks to pick from (the player's DJ picks), one version of each, without
     what it leaves out."""
 
     keys: list[int]
-
-
-class GuestDjIn(BaseModel):
-    """A DJ on what's playing (not a station): the track that just started (the DJ's tracks go
-    right after it), the next of yours after it (for the sonic paths), and what's in the queue
-    (not played again)."""
-
-    dj: GuestDj
-    after: int
-    next: int | None = None
-    avoid: list[int] = Field(default_factory=list, max_length=2000)
 
 
 class DirectConnection(BaseModel):
@@ -411,35 +387,6 @@ class PlexDirectOut(BaseModel):
         description="The Plex server's machine identifier (for its play queues' server:// "
         "addresses)."
     )
-
-
-class RadioSong(BaseModel):
-    rating_key: int
-    title: str
-    artist: str | None
-    bridge: bool = Field(default=False, description="Put in by the DJ, to lead the way.")
-
-
-class RadioNextOut(BaseModel):
-    songs: list[RadioSong]
-    close: bool = Field(
-        default=False,
-        description="The bridge DJ put nothing in because the two already sound close enough "
-        "(rather than finding nothing).",
-    )
-
-
-class MoarIn(BaseModel):
-    """The song playing, and the songs already in the queue around it (not picked again)."""
-
-    rating_key: int
-    exclude: list[int] = Field(default_factory=list, max_length=500)
-
-
-class MoarOut(BaseModel):
-    rating_key: int
-    title: str
-    artist: str | None
 
 
 class MoarSeenOut(BaseModel):
