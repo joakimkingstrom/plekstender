@@ -50,3 +50,7 @@ export function useMixSearch(serverId: number, q: string) {
 }
 
 export const mixPicture = (serverId: number, id: number) => `/api/servers/${serverId}/mixes/${id}/picture`
+
+/** A track for a mix tape tried out before it's shared: through Plekstender, as the people
+ * it's shared with will get it (the player itself plays from Plex). */
+export const mixTryUrl = (serverId: number, ratingKey: number) => `/api/servers/${serverId}/mixes/try/${ratingKey}`

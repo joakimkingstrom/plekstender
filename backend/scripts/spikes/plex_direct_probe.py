@@ -1,6 +1,7 @@
 """Spike for the fat clients' pivot: can a player get everything it plays straight from Plex?
 
-Read-only, apart from the short conversions it starts (and stops). Answers:
+Read-only, apart from the short conversions it starts (and stops) and one throwaway play
+queue. Answers:
   1. Which addresses plex.tv lists for the server, and which answer, with CORS for a page
      elsewhere (Play's sound goes through Web Audio, which needs it).
   2. Whether Plex gives a short-lived (delegation) token, and whether that token reads
@@ -9,6 +10,10 @@ Read-only, apart from the short conversions it starts (and stops). Answers:
   4. Plex's own conversions: what each comes out as (MP3 at 320 and 128, an ALAC file, a
      hi-res file, and FLAC asked for outright), whether they can be read in ranges (seeking)
      or need restarting at an offset, and how soon the first bytes come.
+  5. A play queue, as the player keeps it straight in Plex: made, a track put in, moved and
+     taken out with the short-lived token from a page elsewhere (CORS), and whether Plex
+     answers the browser's question before a PUT or a DELETE (its preflight). Makes one
+     throwaway queue of this probe's own (a player of its own name), and plays nothing.
 
 Usage (from backend/), with a plex.tv account token in the environment (never printed):
   PLEX_TOKEN=xxxx uv run python scripts/spikes/plex_direct_probe.py --json direct-report.json
@@ -185,6 +190,81 @@ def conversion(
     return out
 
 
+def queue_check(
+    http: httpx.Client, base: str, token: str, machine: str, keys: list[str]
+) -> dict[str, Any]:
+    """A play queue made, a track put in, moved and taken out, as the player does it from a
+    page elsewhere; and the browser's preflight for PUT and DELETE."""
+    lib = f"server://{machine}/com.plexapp.plugins.library"
+    as_player = {"X-Plex-Token": token, "X-Plex-Client-Identifier": CLIENT, "X-Plex-Product": "x"}
+    page = {"Accept": "application/json", "Origin": ORIGIN}
+    out: dict[str, Any] = {}
+    made = http.post(
+        f"{base}/playQueues",
+        params=as_player
+        | {"type": "audio", "uri": f"{lib}/library/metadata/{keys[0]}", "includeLoudnessRamps": 1},
+        headers=page,
+        timeout=TIMEOUT,
+    )
+    out["create"] = cors(made)
+    if not made.is_success:
+        return out
+    container = made.json().get("MediaContainer", {})
+    queue = container.get("playQueueID")
+    first = (container.get("Metadata") or [{}])[0]
+    stream = next(
+        (s for s in first.get("Media", [{}])[0].get("Part", [{}])[0].get("Stream", [])
+         if s.get("streamType") == 2),
+        {},
+    )  # fmt: skip
+    out["create"]["ramps"] = bool(stream.get("startRamp"))
+    for method in ("PUT", "DELETE"):
+        pre = http.request(
+            "OPTIONS",
+            f"{base}/playQueues/{queue}",
+            headers={
+                "Origin": ORIGIN,
+                "Access-Control-Request-Method": method,
+                "Access-Control-Request-Headers": "accept",
+            },
+            timeout=TIMEOUT,
+        )
+        out[f"preflight_{method}"] = {
+            "status": pre.status_code,
+            "allow_origin": pre.headers.get("access-control-allow-origin"),
+            "allow_methods": pre.headers.get("access-control-allow-methods"),
+            "allow_headers": pre.headers.get("access-control-allow-headers"),
+        }
+    add = http.put(
+        f"{base}/playQueues/{queue}",
+        params=as_player | {"uri": f"{lib}/library/metadata/{keys[-1]}"},
+        headers=page,
+        timeout=TIMEOUT,
+    )
+    out["add"] = cors(add)
+    if not add.is_success:
+        return out
+    added = add.json().get("MediaContainer", {})
+    out["add"]["says_which"] = added.get("playQueueLastAddedItemID") is not None
+    items = [i["playQueueItemID"] for i in added.get("Metadata", []) if "playQueueItemID" in i]
+    if len(items) >= 2:
+        move = http.put(
+            f"{base}/playQueues/{queue}/items/{items[-1]}/move",
+            params=as_player,
+            headers=page,
+            timeout=TIMEOUT,
+        )
+        out["move"] = cors(move)
+        gone = http.delete(
+            f"{base}/playQueues/{queue}/items/{items[-1]}",
+            params=as_player,
+            headers=page,
+            timeout=TIMEOUT,
+        )
+        out["remove"] = cors(gone)
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--server", help="the server's name (default: the first one you own)")
@@ -323,6 +403,10 @@ def main() -> int:
                     "add-transcode-target(type=musicProfile&context=streaming&protocol=http"
                     "&container=mp4&audioCodec=aac)",
                 )
+        # 5. A play queue, straight in Plex.
+        keys = list(picks.values())
+        if keys:
+            report["queue"] = queue_check(http, base, use, server["clientIdentifier"], keys)
     text = json.dumps(report, indent=1)
     if args.json:
         with open(args.json, "w") as f:

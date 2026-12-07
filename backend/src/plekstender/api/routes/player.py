@@ -12,12 +12,11 @@ import datetime as dt
 import logging
 import re
 from collections import Counter
-from dataclasses import asdict
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,40 +26,33 @@ from plekstender.api.deps import (
     CipherDep,
     DbDep,
     HttpDep,
+    PlexTvDep,
     SettingsDep,
-    StreamHttpDep,
     UserDep,
 )
 from plekstender.api.routes.library.base import IMAGE_PATH
 from plekstender.api.routes.library.parts import _cover_of, _originals
 from plekstender.api.routes.previews import visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.routes.servers import get_user_server, server_client, user_plex_token
 from plekstender.api.schemas import (
     MIX_PATH,
-    PLAYER_ID,
     STATION_PATH,
     AlbumNeighbourOut,
-    CoverOf,
+    DirectConnection,
     HubItemOut,
     HubOut,
-    LevelsOut,
     LyricLineOut,
     LyricsOut,
     LyricWordOut,
-    PlayerSettings,
+    PlexDirectOut,
     PlexMixOut,
-    QueueAdd,
-    QueueCreate,
-    QueueItemOut,
-    QueueMove,
-    QueueOut,
-    QueueShuffle,
+    QueueAlbumExtra,
+    QueueExtrasOut,
+    QueueTrackExtra,
     StationOut,
-    TimelineIn,
 )
 from plekstender.config import Settings
 from plekstender.cover_songs import settled
-from plekstender.db import release
 from plekstender.db.models import (
     Album,
     AlbumColour,
@@ -74,20 +66,9 @@ from plekstender.db.models import (
 )
 from plekstender.library.queries import visible
 from plekstender.player import transcode
-from plekstender.player.lyrics import RANK
 from plekstender.player.lyrics import Kind as LyricsKind
 from plekstender.player.lyrics import Line as LyricLine
 from plekstender.player.lyrics import from_files as lyrics_from_files
-from plekstender.player.lyrics import parse as parse_lyrics
-from plekstender.player.queues import (
-    Queue,
-    QueueOrderError,
-    insert_in_order,
-    library_uri,
-    queue_lock,
-    queue_of,
-    songs_uri,
-)
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
@@ -131,13 +112,12 @@ def _plex_failed(exc: PlexError) -> HTTPException:
     return HTTPException(status.HTTP_502_BAD_GATEWAY, "Plex couldn't do that")
 
 
-async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut:
-    """The queue, each song with its album's year, its album cover's main colour where it's been
-    worked out (for the app's colours from what's playing), and whose song it is when it's a
-    cover."""
-    albums = {i.album_rating_key for i in queue.items if i.album_rating_key is not None}
-    colours: dict[int, str] = {}
-    years: dict[int, int] = {}
+async def _extras(
+    db: AsyncSession, us: UserServer, rating_keys: set[int], albums: set[int]
+) -> QueueExtrasOut:
+    """The albums' years and their covers' main colours where worked out (for the app's colours
+    from what's playing), and whose song each track is when it's a cover."""
+    out_albums: list[QueueAlbumExtra] = []
     if albums:
         rows = await db.execute(
             select(Album.rating_key, Album.year, AlbumColour.hex)
@@ -150,13 +130,13 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
             )
             .where(Album.server_id == us.server_id, Album.rating_key.in_(albums))
         )
-        for key, year, hex_ in rows.all():
-            if hex_:
-                colours[key] = hex_
-            if year:
-                years[key] = year
-    covers: dict[int, CoverOf] = {}
-    if queue.items:
+        out_albums = [
+            QueueAlbumExtra(rating_key=key, colour=hex_ or None, year=year or None)
+            for key, year, hex_ in rows.all()
+            if hex_ or year
+        ]
+    covers: list[QueueTrackExtra] = []
+    if rating_keys:
         found = await db.execute(
             select(Track.rating_key, SongCover)
             .join(
@@ -168,7 +148,7 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
             )
             .where(
                 Track.server_id == us.server_id,
-                Track.rating_key.in_({i.rating_key for i in queue.items}),
+                Track.rating_key.in_(rating_keys),
                 SongCover.status == "cover",
                 settled(),  # (not those whose song isn't known yet)
             )
@@ -181,64 +161,67 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
             us,
             {(c.original_artist, c.original_title) for _, c in cover_rows if c.original_artist},
         )
-        covers = {
-            key: _cover_of(
-                c,
-                originals.get((c.original_artist, c.original_title)) if c.original_artist else None,
+        covers = [
+            QueueTrackExtra(
+                rating_key=key,
+                cover_of=_cover_of(
+                    c,
+                    originals.get((c.original_artist, c.original_title))
+                    if c.original_artist
+                    else None,
+                ),
             )
             for key, c in cover_rows
-        }
-    return QueueOut(
-        queue_id=queue.queue_id,
-        version=queue.version,
-        selected_item_id=queue.selected_item_id,
-        total=queue.total,
-        shuffled=queue.shuffled,
-        items=[
-            QueueItemOut(
-                **{
-                    **asdict(i),
-                    "start_ramp": [list(p) for p in i.start_ramp],
-                    "end_ramp": [list(p) for p in i.end_ramp],
-                    "colour": colours.get(i.album_rating_key or 0),
-                    "year": years.get(i.album_rating_key or 0),
-                    "cover_of": covers.get(i.rating_key),
-                }
-            )
-            for i in queue.items
-        ],
-    )
+        ]
+    return QueueExtrasOut(albums=out_albums, covers=covers)
 
 
-# --- the stream -------------------------------------------------------------------------
+# --- straight from Plex -----------------------------------------------------------------
 
 
-@router.get("/tracks/{rating_key}/stream", response_class=StreamingResponse)
-async def stream(
+@router.post("/direct", response_model=PlexDirectOut)
+async def direct(
     server_id: int,
-    rating_key: int,
-    request: Request,
+    response: Response,
     db: DbDep,
     user: UserDep,
     settings: SettingsDep,
-    http: StreamHttpDep,
+    http: HttpDep,
     cipher: CipherDep,
-    player: Annotated[str, Query(pattern=PLAYER_ID)],
-    t: Annotated[
-        transcode.Target | None,
-        Query(
-            description="Converted to this first (the player's quality, or a format the "
-            "browser can't play); the file as it is without."
-        ),
-    ] = None,
-) -> StreamingResponse:
-    """A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking."""
+    plex: PlexTvDep,
+) -> PlexDirectOut:
+    """To play straight from Plex: the Plex server's addresses, as plex.tv lists them for the
+    person (on its own network first; its relay left out, as too slow for music), then the one
+    Plekstender uses, and a short-lived token for that server only (Plex's own, made now)."""
+    response.headers["Cache-Control"] = "no-store"
     us, client = await _client(db, user, server_id, settings, http, cipher)
-    track = await visible_track(db, user, us, rating_key)
-    await release(db)  # (converting, and Plex answering, can take a while)
-    if t is not None:
-        return await stream_converted(settings, client, track, t, request.headers.get("range"))
-    return await stream_file(client, track, request.headers.get("range"), player)
+    found: list[DirectConnection] = []
+    try:
+        for r in await plex.get_servers(user_plex_token(user, cipher)):
+            if r.client_identifier == us.server.machine_identifier:
+                found = [
+                    DirectConnection(uri=c.uri, local=c.local)
+                    for c in sorted(r.connections, key=lambda c: not c.local)
+                    if not c.relay
+                ]
+    except (httpx.HTTPError, PlexError) as exc:
+        log.info("Straight from Plex: plex.tv's addresses: %s", exc)
+    if us.connection_uri.rstrip("/") not in {c.uri.rstrip("/") for c in found}:
+        found.append(DirectConnection(uri=us.connection_uri, local=us.connection_kind == "local"))
+    try:
+        token = await client.delegation_token()
+    except (httpx.HTTPError, PlexError) as exc:
+        log.info("Straight from Plex: no short-lived token: %s", exc)
+        token = None
+    return PlexDirectOut(
+        connections=found,
+        token=token,
+        client=settings.plex_client_identifier,
+        machine=us.server.machine_identifier,
+    )
+
+
+# --- streams (shared links, a mix tape tried out; the player and casting play from Plex) ---
 
 
 async def stream_converted(
@@ -683,64 +666,19 @@ async def recently_played(
     ]
 
 
-# A song's levels, by (server, song): they don't change, and every now playing asks.
-_levels: dict[tuple[int, int], list[float]] = {}
-
-
-@router.get("/tracks/{rating_key}/levels", response_model=LevelsOut)
-async def levels(
+@router.get("/tracks/{rating_key}/file-lyrics", response_model=LyricsOut)
+async def file_lyrics(
     server_id: int,
     rating_key: int,
     db: DbDep,
     user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-) -> LevelsOut:
-    """A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-    with): none when it hasn't been analysed."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    await visible_track(db, user, us, rating_key)
-    key = (us.server_id, rating_key)
-    if key not in _levels:
-        try:
-            found = await client.levels(rating_key)
-        except PlexError as exc:
-            raise _plex_failed(exc) from exc
-        if len(_levels) > 2000:  # (the oldest go)
-            for old in list(_levels)[:500]:
-                del _levels[old]
-        _levels[key] = found or []
-    return LevelsOut(levels=_levels[key])
-
-
-@router.get("/tracks/{rating_key}/lyrics", response_model=LyricsOut)
-async def lyrics(
-    server_id: int,
-    rating_key: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
 ) -> LyricsOut:
-    """A song's lyrics, timed by the word or the line, or plain: from its own files when the
-    music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-    from Plex."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
+    """A track's lyrics from its own files (a Lyricsfile, an LRC or text file beside it, or its
+    tags), when the music folder is mapped: Plex doesn't read Lyricsfiles, and may not have the
+    rest. The player gets Plex's own lyrics straight from Plex, and shows the better of the two."""
+    us = await get_user_server(db, user, server_id)
     await visible_track(db, user, us, rating_key)
     kind, lines = await _file_lyrics(db, us.server_id, rating_key)
-    if kind not in ("word", "synced"):
-        try:
-            text = await client.lyrics(rating_key)
-        except PlexError as exc:
-            if kind == "none":
-                raise _plex_failed(exc) from exc
-            text = None
-        if text is not None:
-            plex_kind, plex_lines = parse_lyrics(text)
-            if RANK.index(plex_kind) < RANK.index(kind):
-                kind, lines = plex_kind, plex_lines
     if kind == "none":
         return LyricsOut(kind="none", lines=[])
     return LyricsOut(
@@ -778,221 +716,18 @@ async def _file_lyrics(
     return await asyncio.to_thread(lyrics_from_files, Path(server.local_path_prefix), path)
 
 
-# --- play queues ------------------------------------------------------------------------
+# --- play queues (kept straight in Plex by the player) -----------------------------------
 
 
-def _source_uri(us: UserServer, body: QueueCreate) -> str:
-    machine = us.server.machine_identifier
-    if body.kind == "songs":
-        if not body.rating_keys:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "No tracks")
-        return songs_uri(machine, body.rating_keys)
-    if body.kind == "station":
-        if not body.station:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which station?")
-        query = "?type=10" if "/station/" in body.station else ""
-        if body.max_degrees:
-            query += ("&" if query else "?") + f"maxDegreesOfSeparation={body.max_degrees}"
-        return library_uri(machine, body.station + query)
-    if body.kind == "mix":
-        if not body.mix or ".." in body.mix:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which mix?")
-        return library_uri(machine, body.mix)
-    if body.key is None:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Which one?")
-    if body.kind == "playlist":
-        return library_uri(machine, f"/playlists/{body.key}/items")
-    if body.kind == "collection":
-        return library_uri(machine, f"/library/collections/{body.key}/children")
-    return library_uri(machine, f"/library/metadata/{body.key}")
-
-
-@router.post("/queues", response_model=QueueOut)
-async def create_queue(
+@router.get("/queue-extras", response_model=QueueExtrasOut)
+async def queue_extras(
     server_id: int,
-    body: QueueCreate,
     db: DbDep,
     user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> QueueOut:
-    """Start a play queue (as Plexamp starts one: with each song's loudness ramps)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        container = await client.create_play_queue(
-            _source_uri(us, body),
-            shuffle=body.shuffle,
-            start_key=body.start_rating_key,
-            player=x_plekstender_player,
-        )
-        return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-@router.get("/queues/{queue_id}", response_model=QueueOut)
-async def get_queue(
-    server_id: int,
-    queue_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-    center: int | None = None,
-    window: Annotated[int, Query(ge=1, le=100)] = 30,
-) -> QueueOut:
-    """Part of a queue: `window` songs either side of item `center` (or the selected one)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        container = await client.play_queue(
-            queue_id, center=center, window=window, player=x_plekstender_player
-        )
-        return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-@router.post("/queues/{queue_id}/items", response_model=QueueOut)
-async def add_to_queue(
-    server_id: int,
-    queue_id: int,
-    body: QueueAdd,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> QueueOut:
-    """Put songs into the queue, in exactly this order (after an item, or at the end)."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        added = await insert_in_order(
-            client,
-            str(us.server_id),
-            us.server.machine_identifier,
-            queue_id,
-            body.rating_keys,
-            after=body.after_item_id,
-            player=x_plekstender_player,
-        )
-        container = await client.play_queue(
-            queue_id, center=added[0], window=len(added) + 5, player=x_plekstender_player
-        )
-        return await _queue_out(db, us, queue_of(container))
-    except QueueOrderError as exc:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, "The tracks couldn't be put in order"
-        ) from exc
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-@router.post("/queues/{queue_id}/items/{item_id}/move", response_model=QueueOut)
-async def move_in_queue(
-    server_id: int,
-    queue_id: int,
-    item_id: int,
-    body: QueueMove,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> QueueOut:
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        async with queue_lock(str(us.server_id), queue_id):
-            container = await client.play_queue_move(
-                queue_id, item_id, after=body.after_item_id, player=x_plekstender_player
-            )
-        return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-@router.post("/queues/{queue_id}/shuffle", response_model=QueueOut)
-async def shuffle_queue(
-    server_id: int,
-    queue_id: int,
-    body: QueueShuffle,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> QueueOut:
-    """Shuffle what's after the playing song, or put the queue back in its order."""
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        async with queue_lock(str(us.server_id), queue_id):
-            container = await client.play_queue_shuffle(
-                queue_id, body.shuffle, player=x_plekstender_player
-            )
-        return await _queue_out(db, us, queue_of(container))
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-@router.delete("/queues/{queue_id}/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_from_queue(
-    server_id: int,
-    queue_id: int,
-    item_id: int,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
-    us, client = await _client(db, user, server_id, settings, http, cipher)
-    try:
-        async with queue_lock(str(us.server_id), queue_id):
-            await client.play_queue_remove(queue_id, item_id, player=x_plekstender_player)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
-
-
-# --- telling Plex -----------------------------------------------------------------------
-
-
-@router.post("/timeline", status_code=status.HTTP_204_NO_CONTENT)
-async def timeline(
-    server_id: int,
-    body: TimelineIn,
-    db: DbDep,
-    user: UserDep,
-    settings: SettingsDep,
-    http: HttpDep,
-    cipher: CipherDep,
-    x_plekstender_player: Annotated[str, Header(pattern=PLAYER_ID)],
-) -> None:
-    """What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-    history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-    in Plex's history, so none in Plekstender's, and nothing scrobbled)."""
-    if not PlayerSettings.model_validate((user.preferences or {}).get("player") or {}).history:
-        return
-    _us, client = await _client(db, user, server_id, settings, http, cipher)
-    params = {
-        "state": body.state,
-        "time": body.time_ms,
-        "duration": body.duration_ms,
-        "ratingKey": body.rating_key,
-        "key": f"/library/metadata/{body.rating_key}",
-        "playQueueID": body.queue_id,
-        "playQueueItemID": body.item_id,
-        "playQueueVersion": body.queue_version,
-        "containerKey": f"/playQueues/{body.queue_id}",
-        "hasMDE": 1,
-    }
-    try:
-        await client.timeline(params, player=x_plekstender_player)
-    except PlexError as exc:
-        raise _plex_failed(exc) from exc
+    rating_keys: Annotated[list[int], Query(max_length=200)] = [],  # noqa: B006
+    album_keys: Annotated[list[int], Query(max_length=200)] = [],  # noqa: B006
+) -> QueueExtrasOut:
+    """What Plekstender adds to a play queue's tracks (the player keeps the queue straight in
+    Plex): their albums' colours and years, and whose song each cover is."""
+    us = await get_user_server(db, user, server_id)
+    return await _extras(db, us, set(rating_keys), set(album_keys))

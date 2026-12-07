@@ -3,6 +3,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+// (The queues as plain calls, answered by this test's fetch fake: Plex's side is plexQueue.test.ts's.)
+vi.mock('../player/plexQueue', () => import('../test/queuesAsCalls'))
+
 const titles = ['Airbag', 'Paranoid Android', 'Karma Police']
 const item = (i: number) => ({
   item_id: 500 + i,
@@ -25,6 +28,7 @@ const item = (i: number) => ({
   peak: 1,
   start_ramp: [],
   end_ramp: [],
+  part: '/library/parts/300/1/file.flac',
 })
 let cover: Record<string, unknown> | null = null
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
@@ -35,10 +39,13 @@ beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: Request) => {
-      const url = new URL(input.url).pathname
+    vi.fn(async (input: Request | string) => {
+      const url = new URL(typeof input === 'string' ? input : input.url).pathname
       if (url.endsWith('/timeline')) return new Response(null, { status: 204 })
-      if (url.endsWith('/lyrics'))
+      // (The way to Plex, where the music comes from: one address, a token.)
+      if (url.endsWith('/player/direct'))
+        return json({ connections: [{ uri: 'https://plex.test', local: false }], token: 't', client: 'srv' })
+      if (url.endsWith('/file-lyrics'))
         return json({
           kind: 'synced',
           lines: [

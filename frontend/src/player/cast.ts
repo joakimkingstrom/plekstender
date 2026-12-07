@@ -1,13 +1,16 @@
 import { useSyncExternalStore } from 'react'
-import { api, unwrap } from '../api/client'
 import type { QueueItem } from '../api/player'
 import { getPlayerState, remoteEnded, remoteState, remoteTime, setRemote, type Remote } from './engine'
+import { plexPhoto, plexSource, prepareDirect, stopConversion } from './plexDirect'
 
 /**
  * Casting to a Chromecast (Chrome only: Google's Cast library). With the admin's Cast app it's
  * Plekstender's own receiver (public/cast/receiver.html); without one, Google's default media
- * receiver. While casting, the engine sends each song to the TV (a signed link it can fetch
- * itself) and the TV tells it where it is; stopping brings it back here, paused, where it was.
+ * receiver. While casting, the engine sends each track to the TV and the TV tells it where it
+ * is; stopping brings it back here, paused, where it was. The TV fetches the track and its cover
+ * straight from Plex (plexDirect.ts: the address that answers here, the short-lived token), so
+ * it has to be able to reach that address too. Files it plays come as they are; others
+ * (ALAC, DSD…) as Plex's MP3 at 320 kbps, started again where they're moved to.
  */
 
 const NAMESPACE = 'urn:x-cast:com.plekstender.app'
@@ -128,10 +131,12 @@ function setUp(appId: string | null) {
       void setRemote(remote)
     } else {
       set({ connected: false, device: null })
+      if (onTv.url) stopConversion(onTv.url)
+      onTv = { item: null, offset: 0, converted: false, url: null }
       void setRemote(null)
     }
   })
-  controller.addEventListener(E.CURRENT_TIME_CHANGED, () => player && remoteTime(player.currentTime))
+  controller.addEventListener(E.CURRENT_TIME_CHANGED, () => player && remoteTime(onTv.offset + player.currentTime))
   controller.addEventListener(E.PLAYER_STATE_CHANGED, () => {
     const s = player?.playerState
     if (s === 'PLAYING') {
@@ -165,12 +170,38 @@ export function tellReceiver(message: unknown) {
     .catch(() => undefined)
 }
 
-type Media = { url: string; cover: string | null; content_type: string }
+// What a Chromecast plays as it is (Google's list); anything else is converted by Plex.
+const CAST_PLAYS: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  aac: 'audio/mp4',
+  flac: 'audio/flac',
+  vorbis: 'audio/ogg',
+  opus: 'audio/ogg',
+  pcm: 'audio/wav',
+  wav: 'audio/wav',
+}
 
-function media(server: number, ratingKey: number): Promise<Media> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/cast/media', { params: { path: { server_id: server } }, body: { rating_key: ratingKey } }),
-  )
+/** What a track is sent to a Chromecast as: its file, or Plex's MP3 of it from `at` (the TV's
+ * time then counts from there). Null: no way to Plex. */
+export function castMedia(
+  serverId: number,
+  item: QueueItem,
+  at: number,
+): { url: string; type: string; cover: string | null; converted: boolean } | null {
+  // (Hi-res past 96 kHz is more than a Chromecast takes.)
+  const type = (item.sampling_rate ?? 0) > 96000 ? undefined : CAST_PLAYS[(item.codec ?? '').toLowerCase()]
+  const url = plexSource(serverId, item, type ? null : 320, type ? 0 : at)
+  if (!url) return null
+  return { url, type: type ?? 'audio/mpeg', cover: plexPhoto(serverId, item.thumb), converted: !type }
+}
+
+/** What's on the TV: the track, where its stream starts (Plex's MP3, started part way), and
+ * its address (to stop Plex's conversion once it's left). */
+let onTv: { item: QueueItem | null; offset: number; converted: boolean; url: string | null } = {
+  item: null,
+  offset: 0,
+  converted: false,
+  url: null,
 }
 
 /** The engine's remote, through the TV. */
@@ -180,8 +211,10 @@ const remote: Remote = {
     const c = chrome()?.cast
     const serverId = getPlayerState().serverId
     if (!session || !c || serverId === null) throw new Error('Not casting')
-    const m = await media(serverId, item.rating_key)
-    const info = new c.media.MediaInfo(m.url, m.content_type)
+    if (!(await prepareDirect(serverId))) throw new Error('Plex can’t be reached')
+    const m = castMedia(serverId, item, at)
+    if (!m) throw new Error('Plex can’t be reached')
+    const info = new c.media.MediaInfo(m.url, m.type)
     const meta = new c.media.MusicTrackMediaMetadata()
     meta.title = item.title
     meta.artist = item.artist ?? ''
@@ -189,9 +222,13 @@ const remote: Remote = {
     if (m.cover) meta.images = [new c.Image(m.cover)]
     info.metadata = meta
     info.streamType = 'BUFFERED'
+    // (Plex's MP3 has no length of its own: the rest of the track's.)
+    if (m.converted && item.duration_ms) info.duration = Math.max(0, item.duration_ms / 1000 - at)
     info.customData = { ratingKey: item.rating_key }
     const request = new c.media.LoadRequest(info)
-    request.currentTime = at
+    request.currentTime = m.converted ? 0 : at
+    if (onTv.url && onTv.url !== m.url) stopConversion(onTv.url)
+    onTv = { item, offset: m.converted ? at : 0, converted: m.converted, url: m.url }
     request.autoplay = autoplay
     wasPlaying = false
     await session.loadMedia(request)
@@ -204,6 +241,11 @@ const remote: Remote = {
   },
   seek(seconds: number) {
     if (!player) return
+    // (Plex's MP3 can't be moved within: started again from there.)
+    if (onTv.converted && onTv.item) {
+      void remote.load(onTv.item, seconds, !player.isPaused).catch(() => undefined)
+      return
+    }
     player.currentTime = seconds
     controller?.seek()
   },

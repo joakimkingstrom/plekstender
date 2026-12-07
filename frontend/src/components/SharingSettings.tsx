@@ -20,7 +20,7 @@ import { FlagIcon } from './Flag'
 import { Tooltip } from './Tooltip'
 import { Select } from './Select'
 import { Card, Notice, Spinner } from './ui'
-import { QUALITIES, type Quality } from '../player/quality'
+import { LINK_QUALITIES, type LinkQuality } from '../player/quality'
 
 const BANDWIDTH: { value: number; label: string }[] = [
   { value: 0, label: 'No limit' },
@@ -136,7 +136,12 @@ function AdminSharing({ value }: { value: Sharing }) {
                   The most a link sends: tracks above it are converted, and use less of the bandwidth.
                 </span>
               </span>
-              <Select<Quality> label="Quality" value={value.quality} options={QUALITIES} onChange={(quality) => void put({ quality })} />
+              <Select<LinkQuality>
+                label="Quality"
+                value={value.quality}
+                options={LINK_QUALITIES}
+                onChange={(quality) => void put({ quality })}
+              />
             </div>
             <ShareLinksList all />
           </>

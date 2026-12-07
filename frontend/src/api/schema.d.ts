@@ -2285,20 +2285,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/stream": {
+    "/api/servers/{server_id}/player/direct": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Stream
-         * @description A track's file as it is (FLAC, MP3, …), or converted, with byte ranges for seeking.
-         */
-        get: operations["stream_api_servers__server_id__player_tracks__rating_key__stream_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /**
+         * Direct
+         * @description To play straight from Plex: the Plex server's addresses, as plex.tv lists them for the
+         *     person (on its own network first; its relay left out, as too slow for music), then the one
+         *     Plekstender uses, and a short-lived token for that server only (Plex's own, made now).
+         */
+        post: operations["direct_api_servers__server_id__player_direct_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2452,7 +2454,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/levels": {
+    "/api/servers/{server_id}/player/tracks/{rating_key}/file-lyrics": {
         parameters: {
             query?: never;
             header?: never;
@@ -2460,11 +2462,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Levels
-         * @description A song's loudness along it, from Plex's analysis (what Plexamp draws its progress curve
-         *     with): none when it hasn't been analysed.
+         * File Lyrics
+         * @description A track's lyrics from its own files (a Lyricsfile, an LRC or text file beside it, or its
+         *     tags), when the music folder is mapped: Plex doesn't read Lyricsfiles, and may not have the
+         *     rest. The player gets Plex's own lyrics straight from Plex, and shows the better of the two.
          */
-        get: operations["levels_api_servers__server_id__player_tracks__rating_key__levels_get"];
+        get: operations["file_lyrics_api_servers__server_id__player_tracks__rating_key__file_lyrics_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2473,7 +2476,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/player/tracks/{rating_key}/lyrics": {
+    "/api/servers/{server_id}/player/queue-extras": {
         parameters: {
             query?: never;
             header?: never;
@@ -2481,150 +2484,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Lyrics
-         * @description A song's lyrics, timed by the word or the line, or plain: from its own files when the
-         *     music folder is mapped (Plex doesn't read Lyricsfiles, and may not have the rest), else
-         *     from Plex.
+         * Queue Extras
+         * @description What Plekstender adds to a play queue's tracks (the player keeps the queue straight in
+         *     Plex): their albums' colours and years, and whose song each cover is.
          */
-        get: operations["lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get"];
+        get: operations["queue_extras_api_servers__server_id__player_queue_extras_get"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create Queue
-         * @description Start a play queue (as Plexamp starts one: with each song's loudness ramps).
-         */
-        post: operations["create_queue_api_servers__server_id__player_queues_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues/{queue_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Queue
-         * @description Part of a queue: `window` songs either side of item `center` (or the selected one).
-         */
-        get: operations["get_queue_api_servers__server_id__player_queues__queue_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add To Queue
-         * @description Put songs into the queue, in exactly this order (after an item, or at the end).
-         */
-        post: operations["add_to_queue_api_servers__server_id__player_queues__queue_id__items_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}/move": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Move In Queue */
-        post: operations["move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues/{queue_id}/shuffle": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Shuffle Queue
-         * @description Shuffle what's after the playing song, or put the queue back in its order.
-         */
-        post: operations["shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/queues/{queue_id}/items/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove From Queue */
-        delete: operations["remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/player/timeline": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Timeline
-         * @description What the player is doing, as Plexamp tells Plex (about every 15 s while playing). With
-         *     history off (the player's settings), Plex isn't told: nothing played is recorded (no play
-         *     in Plex's history, so none in Plekstender's, and nothing scrobbled).
-         */
-        post: operations["timeline_api_servers__server_id__player_timeline_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4240,6 +4106,28 @@ export interface paths {
         };
         /** Mix Picture File */
         get: operations["mix_picture_file_api_servers__server_id__mixes__mix_id__picture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/mixes/try/{rating_key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Try Track
+         * @description A track for a mix tape tried out before it's shared ("As they'll see it"): its file,
+         *     through Plekstender as the people it's shared with get it, in byte ranges. (The player
+         *     plays from Plex.)
+         */
+        get: operations["try_track_api_servers__server_id__mixes_try__rating_key__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7070,107 +6958,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/servers/{server_id}/cast/media": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Cast Media
-         * @description A song's links for a Chromecast, at the address the app was opened at (the Chromecast
-         *     fetches them itself, so that address has to be one it can reach).
-         */
-        post: operations["cast_media_api_servers__server_id__cast_media_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/servers/{server_id}/airplay": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Airplay Grant
-         * @description A key for the Apple TV to fetch the person's tracks as now-playing screens with.
-         */
-        post: operations["airplay_grant_api_servers__server_id__airplay_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cast/s/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cast Stream
-         * @description The song, for a Chromecast, in ranges.
-         */
-        get: operations["cast_stream_api_cast_s__token__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cast/c/{token}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Cast Cover
-         * @description The song's cover, for a Chromecast.
-         */
-        get: operations["cast_cover_api_cast_c__token__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/cast/tv/{grant}/{rating_key}.mp4": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Airplay Screen
-         * @description A track as a still now-playing video, for an Apple TV, in ranges.
-         */
-        get: operations["airplay_screen_api_cast_tv__grant___rating_key__mp4_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -7330,14 +7117,6 @@ export interface components {
             last_login_at: string | null;
             /** Server Count */
             server_count: number;
-        };
-        /** AirPlayOut */
-        AirPlayOut: {
-            /**
-             * Base
-             * @description Where a track's screen is: {base}/{rating_key}.mp4 (?l=1 for a lossless file), for 12 hours, at the address the app was opened at.
-             */
-            base: string;
         };
         /** AlbumArtworkOut */
         AlbumArtworkOut: {
@@ -8527,23 +8306,6 @@ export interface components {
             /** Note */
             note: string | null;
         };
-        /** CastMediaIn */
-        CastMediaIn: {
-            /** Rating Key */
-            rating_key: number;
-        };
-        /** CastMediaOut */
-        CastMediaOut: {
-            /**
-             * Url
-             * @description The song, for the Chromecast (a signed link, for 12 hours).
-             */
-            url: string;
-            /** Cover */
-            cover: string | null;
-            /** Content Type */
-            content_type: string;
-        };
         /** CastOut */
         CastOut: {
             /**
@@ -9345,6 +9107,16 @@ export interface components {
              * @default 0
              */
             energy: number;
+        };
+        /** DirectConnection */
+        DirectConnection: {
+            /** Uri */
+            uri: string;
+            /**
+             * Local
+             * @description On the Plex server's own network.
+             */
+            local: boolean;
         };
         /** DupeFileOut */
         DupeFileOut: {
@@ -10814,15 +10586,6 @@ export interface components {
             key: number;
             /** Name */
             name: string;
-        };
-        /**
-         * LevelsOut
-         * @description A song's loudness along it (for the progress curve): dB, evenly spaced from its start to
-         *     its end; empty when Plex hasn't analysed it.
-         */
-        LevelsOut: {
-            /** Levels */
-            levels: number[];
         };
         /** LibraryCounts */
         LibraryCounts: {
@@ -12885,18 +12648,18 @@ export interface components {
             moar_mode: "artist" | "alike";
             /**
              * Quality
-             * @description How tracks are sent, on Wi-Fi or a wire: as the file is, CD quality (FLAC 16-bit), or AAC at a bitrate. Higher files are converted.
+             * @description How Plex sends tracks, on Wi-Fi or a wire: as the file is, or converted to MP3 at a bitrate (files above it, and any the browser can't play).
              * @default original
              * @enum {string}
              */
-            quality: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            quality: "original" | "320" | "256" | "192" | "128" | "96";
             /**
              * Quality Mobile
              * @description The same on mobile data (where the browser says so: Chrome on Android; elsewhere `quality` is used).
              * @default original
              * @enum {string}
              */
-            quality_mobile: "original" | "cd" | "320" | "256" | "192" | "128" | "96";
+            quality_mobile: "original" | "320" | "256" | "192" | "128" | "96";
             /**
              * Loudness
              * @description Loudness levelling: each track played at the same loudness (Plex's analysis: its gain to ReplayGain's -18 LUFS; an album's tracks together keep the album's).
@@ -13334,6 +13097,29 @@ export interface components {
             listens: number;
         };
         /**
+         * PlexDirectOut
+         * @description What a player needs to play straight from Plex: the Plex server's addresses (on its own
+         *     network first; not Plex's relay), and a short-lived token for that server only. The player
+         *     tries them all and plays from the first that answers; when none does (or the token's
+         *     missing), nothing plays: the music never comes through Plekstender.
+         */
+        PlexDirectOut: {
+            /** Connections */
+            connections: components["schemas"]["DirectConnection"][];
+            /** Token */
+            token: string | null;
+            /**
+             * Client
+             * @description The start of the player's own name in Plex (X-Plex-Client-Identifier): the player adds -{its id}, so Plex sees one player for its queue, its plays (timelines) and Plex's conversions.
+             */
+            client: string;
+            /**
+             * Machine
+             * @description The Plex server's machine identifier (for its play queues' server:// addresses).
+             */
+            machine: string;
+        };
+        /**
          * PlexMixOut
          * @description One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it.
          */
@@ -13718,17 +13504,19 @@ export interface components {
             duration_ms: number | null;
         };
         /**
-         * QueueAdd
-         * @description Songs to put into the queue, kept in this order: after an item, or at the end.
+         * QueueAlbumExtra
+         * @description What Plekstender knows of an album in a play queue, beyond what Plex gives.
          */
-        QueueAdd: {
-            /** Rating Keys */
-            rating_keys: number[];
+        QueueAlbumExtra: {
+            /** Rating Key */
+            rating_key: number;
             /**
-             * After Item Id
-             * @description None: at the end.
+             * Colour
+             * @description Its cover's main colour (#rrggbb), when worked out.
              */
-            after_item_id?: number | null;
+            colour?: string | null;
+            /** Year */
+            year?: number | null;
         };
         /**
          * QueueCreate
@@ -13775,124 +13563,22 @@ export interface components {
             start_rating_key?: number | null;
         };
         /**
-         * QueueItemOut
-         * @description A song in a play queue, with what the player needs for fades and level matching.
+         * QueueExtrasOut
+         * @description What Plekstender adds to the tracks of a play queue the player keeps straight in Plex:
+         *     their albums' colours and years, and whose song each cover is. Only what it knows.
          */
-        QueueItemOut: {
-            /**
-             * Item Id
-             * @description The item's id in the queue (a song can be in it twice).
-             */
-            item_id: number;
+        QueueExtrasOut: {
+            /** Albums */
+            albums: components["schemas"]["QueueAlbumExtra"][];
+            /** Covers */
+            covers: components["schemas"]["QueueTrackExtra"][];
+        };
+        /** QueueTrackExtra */
+        QueueTrackExtra: {
             /** Rating Key */
             rating_key: number;
-            /**
-             * Colour
-             * @description Its album cover's main colour (#rrggbb), when worked out.
-             */
-            colour?: string | null;
             /** @description A cover (Cover songs): whose song it is. */
-            cover_of?: components["schemas"]["CoverOf"] | null;
-            /** Title */
-            title: string;
-            /** Artist */
-            artist: string | null;
-            /** Album */
-            album: string | null;
-            /**
-             * Year
-             * @description Its album's year.
-             */
-            year?: number | null;
-            /** Album Rating Key */
-            album_rating_key: number | null;
-            /** Artist Rating Key */
-            artist_rating_key: number | null;
-            /** Duration Ms */
-            duration_ms: number | null;
-            /** Thumb */
-            thumb: string | null;
-            /**
-             * User Rating
-             * @description 0-10, as Plex has it.
-             */
-            user_rating?: number | null;
-            /** Codec */
-            codec: string | null;
-            /** Container */
-            container: string | null;
-            /**
-             * Bitrate
-             * @description kbps.
-             */
-            bitrate: number | null;
-            /** Sampling Rate */
-            sampling_rate: number | null;
-            /** Bit Depth */
-            bit_depth: number | null;
-            /**
-             * Loudness
-             * @description Integrated loudness, LUFS.
-             */
-            loudness: number | null;
-            /**
-             * Gain
-             * @description The gain to the reference level, dB.
-             */
-            gain: number | null;
-            /** Peak */
-            peak: number | null;
-            /**
-             * Album Gain
-             * @description Its album's gain to the reference level, dB (Plex's).
-             */
-            album_gain?: number | null;
-            /**
-             * Album Peak
-             * @description Its album's peak (Plex's).
-             */
-            album_peak?: number | null;
-            /**
-             * Start Ramp
-             * @description The intro's level rising: (dB, seconds from the start) pairs.
-             */
-            start_ramp: number[][];
-            /**
-             * End Ramp
-             * @description The ending's level falling: (dB, seconds back from the end) pairs.
-             */
-            end_ramp: number[][];
-        };
-        /** QueueMove */
-        QueueMove: {
-            /**
-             * After Item Id
-             * @description None: to the start.
-             */
-            after_item_id: number | null;
-        };
-        /** QueueOut */
-        QueueOut: {
-            /** Queue Id */
-            queue_id: number;
-            /** Version */
-            version: number;
-            /** Selected Item Id */
-            selected_item_id: number | null;
-            /** Total */
-            total: number;
-            /** Shuffled */
-            shuffled: boolean;
-            /**
-             * Items
-             * @description Part of the queue, in order.
-             */
-            items: components["schemas"]["QueueItemOut"][];
-        };
-        /** QueueShuffle */
-        QueueShuffle: {
-            /** Shuffle */
-            shuffle: boolean;
+            cover_of: components["schemas"]["CoverOf"];
         };
         /**
          * RadioNextIn
@@ -16443,32 +16129,6 @@ export interface components {
             configured: boolean;
             /** Client Id */
             client_id: string | null;
-        };
-        /**
-         * TimelineIn
-         * @description What the player is doing, for Plex (Now Playing, and counting the play).
-         */
-        TimelineIn: {
-            /** Queue Id */
-            queue_id: number;
-            /** Item Id */
-            item_id: number;
-            /** Rating Key */
-            rating_key: number;
-            /**
-             * Queue Version
-             * @default 1
-             */
-            queue_version: number;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "buffering" | "playing" | "paused" | "stopped";
-            /** Time Ms */
-            time_ms: number;
-            /** Duration Ms */
-            duration_ms: number;
         };
         /**
          * TodayLibraryOut
@@ -21301,17 +20961,12 @@ export interface operations {
             };
         };
     };
-    stream_api_servers__server_id__player_tracks__rating_key__stream_get: {
+    direct_api_servers__server_id__player_direct_post: {
         parameters: {
-            query: {
-                player: string;
-                /** @description Converted to this first (the player's quality, or a format the browser can't play); the file as it is without. */
-                t?: ("flac" | "hd88" | "cd44" | "cd48" | "aac320" | "aac256" | "aac192" | "aac128" | "aac96") | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 server_id: number;
-                rating_key: number;
             };
             cookie?: never;
         };
@@ -21322,7 +20977,9 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["PlexDirectOut"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -21561,39 +21218,7 @@ export interface operations {
             };
         };
     };
-    levels_api_servers__server_id__player_tracks__rating_key__levels_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LevelsOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    lyrics_api_servers__server_id__player_tracks__rating_key__lyrics_get: {
+    file_lyrics_api_servers__server_id__player_tracks__rating_key__file_lyrics_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -21625,55 +21250,15 @@ export interface operations {
             };
         };
     };
-    create_queue_api_servers__server_id__player_queues_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueueCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QueueOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_queue_api_servers__server_id__player_queues__queue_id__get: {
+    queue_extras_api_servers__server_id__player_queue_extras_get: {
         parameters: {
             query?: {
-                center?: number | null;
-                window?: number;
+                rating_keys?: number[];
+                album_keys?: number[];
             };
-            header: {
-                "x-plekstender-player": string;
-            };
+            header?: never;
             path: {
                 server_id: number;
-                queue_id: number;
             };
             cookie?: never;
         };
@@ -21685,191 +21270,8 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueOut"];
+                    "application/json": components["schemas"]["QueueExtrasOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_to_queue_api_servers__server_id__player_queues__queue_id__items_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-                queue_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueueAdd"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QueueOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    move_in_queue_api_servers__server_id__player_queues__queue_id__items__item_id__move_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-                queue_id: number;
-                item_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueueMove"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QueueOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    shuffle_queue_api_servers__server_id__player_queues__queue_id__shuffle_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-                queue_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QueueShuffle"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["QueueOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_from_queue_api_servers__server_id__player_queues__queue_id__items__item_id__delete: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-                queue_id: number;
-                item_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    timeline_api_servers__server_id__player_timeline_post: {
-        parameters: {
-            query?: never;
-            header: {
-                "x-plekstender-player": string;
-            };
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["TimelineIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -24770,6 +24172,36 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_track_api_servers__server_id__mixes_try__rating_key__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+                rating_key: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29835,173 +29267,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CastOut"];
                 };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cast_media_api_servers__server_id__cast_media_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CastMediaIn"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CastMediaOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    airplay_grant_api_servers__server_id__airplay_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                server_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AirPlayOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cast_stream_api_cast_s__token__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    cast_cover_api_cast_c__token__get: {
-        parameters: {
-            query?: {
-                size?: number;
-            };
-            header?: never;
-            path: {
-                token: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "image/jpeg": unknown;
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    airplay_screen_api_cast_tv__grant___rating_key__mp4_get: {
-        parameters: {
-            query?: {
-                l?: boolean;
-            };
-            header?: never;
-            path: {
-                grant: string;
-                rating_key: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Validation Error */
             422: {
