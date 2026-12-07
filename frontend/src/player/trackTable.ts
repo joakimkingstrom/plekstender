@@ -116,7 +116,7 @@ export function staleTable(): void {
   if (kept) kept = { ...kept, at: 0 }
 }
 
-/** For tests: forget the table. */
+/** Forget the table (signing out; tests). */
 export function resetTable(): void {
   kept = null
   asking = null
