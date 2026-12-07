@@ -36,5 +36,13 @@ describe('the settings window', () => {
     expect(settingsChange({ kind: 'defaults', extra: 1 })).toEqual({ kind: 'defaults' })
     expect(settingsChange('defaults')).toBeNull()
     expect(settingsChange({ kind: 'eval' })).toBeNull()
+    expect(settingsChange({ kind: 'plex-sign-in' })).toEqual({ kind: 'plex-sign-in' })
+    expect(settingsChange({ kind: 'plex-sign-out', token: 'x' })).toEqual({ kind: 'plex-sign-out' })
+  })
+
+  it('shows the app’s own Plex sign-in: none, waiting for Plex, or whose', () => {
+    expect(settingsView(DEFAULTS, state).plex).toEqual({ name: null, signingIn: false, note: null })
+    const plex = { name: 'Joakim', signingIn: false, note: null }
+    expect(settingsView(DEFAULTS, { ...state, plex }).plex).toEqual(plex)
   })
 })

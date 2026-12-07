@@ -16,6 +16,12 @@ export type ShortcutRow = {
   taken: boolean
 }
 
+/** The app's own Plex sign-in (plexAccount.ts): who it's signed in as (null: not), whether it's
+ * waiting for Plex to say yes, and a word about the last try. */
+export type PlexView = { name: string | null; signingIn: boolean; note: string | null }
+
+const NO_PLEX: PlexView = { name: null, signingIn: false, note: null }
+
 export type SettingsView = {
   mac: boolean
   version: string
@@ -30,6 +36,7 @@ export type SettingsView = {
   note: string | null
   /** The update's line (Restart to update to 0.2.0), or null. */
   update: string | null
+  plex: PlexView
 }
 
 const TOGGLES = ['track', 'paused', 'keepPlaying', 'updates'] as const
@@ -44,10 +51,21 @@ export type SettingsChange =
   | { kind: 'check-updates' }
   | { kind: 'update' }
   | { kind: 'change-server' }
+  | { kind: 'plex-sign-in' }
+  | { kind: 'plex-cancel' }
+  | { kind: 'plex-sign-out' }
 
 export function settingsView(
   settings: Settings,
-  state: { mac: boolean; version: string; failed: string[]; recording: Action | null; note: string | null; update: string | null },
+  state: {
+    mac: boolean
+    version: string
+    failed: string[]
+    recording: Action | null
+    note: string | null
+    update: string | null
+    plex?: PlexView
+  },
 ): SettingsView {
   const { mac } = state
   return {
@@ -71,6 +89,7 @@ export function settingsView(
     recording: state.recording,
     note: state.note,
     update: state.update,
+    plex: { ...(state.plex ?? NO_PLEX) },
   }
 }
 
@@ -93,6 +112,9 @@ export function settingsChange(sent: unknown): SettingsChange | null {
     case 'check-updates':
     case 'update':
     case 'change-server':
+    case 'plex-sign-in':
+    case 'plex-cancel':
+    case 'plex-sign-out':
       return { kind: c.kind }
     default:
       return null

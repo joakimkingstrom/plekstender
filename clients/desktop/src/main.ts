@@ -16,6 +16,7 @@ import {
   net,
   Notification,
   protocol,
+  safeStorage,
   screen,
   session,
   shell,
@@ -26,9 +27,11 @@ import {
   type MenuItemConstructorOptions,
 } from 'electron'
 import { autoUpdater } from 'electron-updater'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { CHANNEL, type Command, type History, type NowPlaying } from './bridge'
+import { dirname, join } from 'node:path'
+import { CHANNEL, type Command, type History, type NowPlaying, type PlexDirect } from './bridge'
 import {
   BUNDLED,
   bundledFile,
@@ -44,6 +47,17 @@ import {
   type Bundle,
 } from './bundled'
 import { NO_NOTICES, nowPlayingFrom, noticeStep, titleFor, type Notice } from './notices'
+import {
+  accountName,
+  checkPin,
+  plexServers,
+  PlexSignedOut,
+  shortLivedToken,
+  signInUrl,
+  startPin,
+  type Get,
+  type PlexServer,
+} from './plexAccount'
 import { checkServer, isPlexSignIn, onServer, opensOutside, serverAddress } from './server'
 import { recordKey } from './keys'
 import { handledFrom, reloadAction, shouldClearHistory, swipeTo, twoFingerSwipe } from './navigation'
@@ -65,6 +79,14 @@ const settingsFile = () => join(app.getPath('userData'), 'settings.json')
 const PLAY_DIR = () => (app.isPackaged ? join(process.resourcesPath, 'play') : join(__dirname, '..', 'play'))
 /** How long the server's answer on which Play to show is kept (Play's page asks again after). */
 const CHOICE_MS = 30_000
+/** The app's own Plex sign-in (plexAccount.ts): its Plex identifier, and the token, encrypted. */
+const plexFile = () => join(app.getPath('userData'), 'plex.json')
+/** How long plex.tv's list of servers is used, and a way to a Plex server given to Play (its
+ * short-lived token lasts two days). */
+const PLEX_SERVERS_MS = 10 * 60_000
+const PLEX_WAY_MS = 60 * 60_000
+/** How long Plex's sign-in is waited for. */
+const PLEX_PIN_MS = 10 * 60_000
 
 let settings: Settings
 let win: BrowserWindow | null = null
@@ -93,6 +115,15 @@ let tvWin: BrowserWindow | null = null
 let tvOn: number | null = null
 /** The app's own Play (null: built without it). */
 let bundle: Bundle | null = null
+/** The app's own Plex sign-in: its identifier as a Plex client (kept for good), the token
+ * (null: not signed in) and the account's name. */
+let plex: { client: string; token: string | null; name: string | null } = { client: '', token: null, name: null }
+/** Waiting for Plex to say yes (cancelled: given up from the settings window). */
+let plexSigningIn: { cancelled: boolean } | null = null
+/** The settings window's word about the Plex sign-in. */
+let plexNote: string | null = null
+let plexServersKept: { at: number; token: string; servers: PlexServer[] } | null = null
+const plexWays = new Map<string, { at: number; way: PlexDirect }>()
 /** Which Play the server's last answer said to show ('unreachable': it didn't answer). */
 let chosen: { server: string; which: 'app' | 'server' | 'unreachable'; at: number } | null = null
 
@@ -112,6 +143,7 @@ app.userAgentFallback = `${app.userAgentFallback} PlekstenderDesktop/${app.getVe
 
 void app.whenReady().then(() => {
   settings = loadSettings(settingsFile())
+  plex = loadPlex()
   bundle = readBundle(PLAY_DIR())
   protocol.handle(SCHEME, servePlay)
   guardPermissions()
@@ -780,6 +812,142 @@ function onUpdate() {
   } else if (update.kind === 'download') void shell.openExternal(update.page)
 }
 
+// --- the app's own Plex sign-in ---------------------------------------------------------------
+
+const plexMe = () => ({ client: plex.client, version: app.getVersion() })
+const plexGet: Get = (url, init) => net.fetch(url, { ...init, bypassCustomProtocolHandlers: true } as RequestInit)
+
+/** Whether the system has somewhere safe for the token (macOS's Keychain, Windows' DPAPI, a
+ * Linux keyring; not Linux's fallback, a password everyone knows). */
+function keepsPlex(): boolean {
+  if (!safeStorage.isEncryptionAvailable()) return false
+  return process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'
+}
+
+function loadPlex(): typeof plex {
+  let saved: Record<string, unknown> = {}
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(plexFile(), 'utf8'))
+    if (parsed && typeof parsed === 'object') saved = parsed as Record<string, unknown>
+  } catch {
+    // (None yet.)
+  }
+  const client = typeof saved.client === 'string' && saved.client ? saved.client : `plekstender-desktop-${randomUUID()}`
+  let token: string | null = null
+  if (typeof saved.token === 'string' && saved.token && keepsPlex()) {
+    try {
+      token = safeStorage.decryptString(Buffer.from(saved.token, 'base64'))
+    } catch {
+      // (Encrypted by another system or user: signed out.)
+    }
+  }
+  const kept = { client, token, name: token && typeof saved.name === 'string' ? saved.name : null }
+  if (!saved.client) savePlex(kept)
+  return kept
+}
+
+/** Keep the sign-in: the token only encrypted by the system; where it can't be, it lasts until
+ * the app quits. */
+function savePlex(what = plex) {
+  const token = what.token && keepsPlex() ? safeStorage.encryptString(what.token).toString('base64') : null
+  try {
+    const file = plexFile()
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(`${file}.new`, JSON.stringify({ client: what.client, token, name: token ? what.name : null }, null, 2))
+    renameSync(`${file}.new`, file)
+  } catch {
+    // (Not writable: kept for this time.)
+  }
+}
+
+function forgetPlexWays() {
+  plexServersKept = null
+  plexWays.clear()
+}
+
+/** Sign in to Plex: a PIN, approved in your browser (where Google, Apple and passkeys work);
+ * the app waits for Plex to say yes. */
+async function signInToPlex() {
+  if (plexSigningIn) return
+  const attempt = { cancelled: false }
+  plexSigningIn = attempt
+  plexNote = null
+  showSettings()
+  try {
+    const pin = await startPin(plexGet, plexMe())
+    if (attempt.cancelled) return
+    void shell.openExternal(signInUrl(plexMe(), pin))
+    let token: string | null = null
+    for (const until = Date.now() + PLEX_PIN_MS; !attempt.cancelled && Date.now() < until;) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      if (attempt.cancelled) return
+      const got = await checkPin(plexGet, plexMe(), pin).catch(() => null)
+      if (got === 'expired') break
+      if (got) {
+        token = got
+        break
+      }
+    }
+    if (attempt.cancelled) return
+    if (!token) {
+      plexNote = 'Plex didn’t say yes in time. Try again.'
+      return
+    }
+    const name = await accountName(plexGet, plexMe(), token)
+    plex = { ...plex, token, name }
+    forgetPlexWays()
+    savePlex()
+    plexNote = keepsPlex() ? null : 'Signed in until the app quits: this system has nowhere safe to keep the sign-in.'
+    settingsWin?.show()
+  } catch {
+    if (!attempt.cancelled) plexNote = 'Plex didn’t answer. Try again in a while.'
+  } finally {
+    if (plexSigningIn === attempt) plexSigningIn = null
+    showSettings()
+  }
+}
+
+function signOutOfPlex() {
+  if (plexSigningIn) plexSigningIn.cancelled = true
+  plexSigningIn = null
+  plex = { ...plex, token: null, name: null }
+  plexNote = null
+  forgetPlexWays()
+  savePlex()
+}
+
+/** The way to the Plex server `machine` for Play (bridge 4): its addresses from plex.tv, and a
+ * short-lived token the server makes for itself only. Never the account's own token. Null: not
+ * signed in, the account hasn't that server, or it didn't answer. */
+async function plexWay(machine: string): Promise<PlexDirect | null> {
+  const token = plex.token
+  if (!token) return null
+  const kept = plexWays.get(machine)
+  if (kept && Date.now() - kept.at < PLEX_WAY_MS) return kept.way
+  try {
+    if (!plexServersKept || plexServersKept.token !== token || Date.now() - plexServersKept.at > PLEX_SERVERS_MS)
+      plexServersKept = { at: Date.now(), token, servers: await plexServers(plexGet, plexMe(), token) }
+    const server = plexServersKept.servers.find((s) => s.machine === machine)
+    if (!server) return null
+    const short = await shortLivedToken(plexGet, plexMe(), server)
+    if (!short) return null
+    const way: PlexDirect = { connections: server.connections, token: short, client: plex.client }
+    plexWays.set(machine, { at: Date.now(), way })
+    return way
+  } catch (error) {
+    if (error instanceof PlexSignedOut && plex.token === token) {
+      signOutOfPlex()
+      plexNote = 'Plex no longer takes the app’s sign-in. Sign in again.'
+      showSettings()
+    }
+    return null
+  }
+}
+
+ipcMain.handle(CHANNEL.plexDirect, (e, machine: unknown) =>
+  fromServer(e) && typeof machine === 'string' && machine ? plexWay(machine) : null,
+)
+
 // --- the settings window --------------------------------------------------------------------
 
 function openSettings() {
@@ -791,7 +959,7 @@ function openSettings() {
   note = null
   settingsWin = new BrowserWindow({
     width: 540,
-    height: 860,
+    height: 960,
     minWidth: 440,
     minHeight: 400,
     title: 'Settings',
@@ -834,7 +1002,15 @@ const fromSettings = (e: IpcMainInvokeEvent) =>
   Boolean(settingsWin) && e.sender === settingsWin?.webContents && (e.senderFrame?.url ?? '').startsWith('file:')
 
 const currentView = () =>
-  settingsView(settings, { mac: MAC, version: app.getVersion(), failed, recording, note, update: updateLabel(update) })
+  settingsView(settings, {
+    mac: MAC,
+    version: app.getVersion(),
+    failed,
+    recording,
+    note,
+    update: updateLabel(update),
+    plex: { name: plex.name, signingIn: Boolean(plexSigningIn), note: plexNote },
+  })
 
 /** Show the settings window what's what, after a change. */
 function showSettings() {
@@ -882,6 +1058,15 @@ function onSettingsChange(change: SettingsChange) {
       return onUpdate()
     case 'change-server':
       return changeServer()
+    case 'plex-sign-in':
+      return void signInToPlex()
+    case 'plex-cancel':
+      if (plexSigningIn) plexSigningIn.cancelled = true
+      plexSigningIn = null
+      break
+    case 'plex-sign-out':
+      signOutOfPlex()
+      break
   }
   showSettings()
 }

@@ -144,6 +144,11 @@ button:focus-visible,
 }
 
 /* Icon buttons. */
+/* (What's hidden stays hidden, whatever its own display.) */
+[hidden] {
+  display: none !important;
+}
+
 .icon {
   display: inline-grid;
   place-items: center;

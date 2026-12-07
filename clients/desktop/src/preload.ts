@@ -7,7 +7,7 @@
  * out here (preload.test.ts checks they match bridge.ts) and bridge.ts is only used for types.
  */
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Command, History, NativeBridge, NowPlaying } from './bridge'
+import type { Command, History, NativeBridge, NowPlaying, PlexDirect } from './bridge'
 import type { SettingsChange, SettingsView } from './settingsScreen'
 
 const CHANNEL = {
@@ -21,8 +21,9 @@ const CHANNEL = {
   history: 'plekstender:history',
   historyNow: 'plekstender:history-now',
   handles: 'plekstender:handles',
+  plexDirect: 'plekstender:plex-direct',
 }
-const BRIDGE_VERSION = 3
+const BRIDGE_VERSION = 4
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--plekstender-app='))?.slice('--plekstender-app='.length) ?? '0.0.0'
@@ -68,6 +69,7 @@ if (location.protocol === 'file:') {
     },
     handles: (what: 'reload'[]) => ipcRenderer.send(CHANNEL.handles, what),
     twoFingerSwipe,
+    plexDirect: (machine: string): Promise<PlexDirect | null> => ipcRenderer.invoke(CHANNEL.plexDirect, String(machine)),
   }
   contextBridge.exposeInMainWorld('plekstender', { native })
 }

@@ -66,6 +66,18 @@ function render(view) {
       s.dataset.setting === 'track' || s.dataset.setting === 'paused' ? view.notifications[s.dataset.setting] : view[s.dataset.setting]
     s.setAttribute('aria-checked', String(on))
   }
+  const plex = view.plex
+  el('plex-account').textContent = plex.name
+    ? `Signed in as ${plex.name}`
+    : plex.signingIn
+      ? 'Waiting for Plex, in your browser…'
+      : 'Not signed in'
+  el('plex-account').classList.toggle('muted', !plex.name)
+  el('plex-sign-in').hidden = Boolean(plex.name) || plex.signingIn
+  el('plex-cancel').hidden = !plex.signingIn
+  el('plex-sign-out').hidden = !plex.name
+  el('plex-note').textContent = plex.note ?? ''
+  el('plex-note').hidden = !plex.note
   el('version').textContent = `Plekstender for desktop ${view.version}`
   el('update').hidden = !view.update
   el('update').textContent = view.update ?? ''
@@ -77,6 +89,9 @@ for (const s of document.querySelectorAll('.switch')) {
   s.addEventListener('click', () => change({ kind: 'toggle', setting: s.dataset.setting, on: s.getAttribute('aria-checked') !== 'true' }))
 }
 el('change-server').addEventListener('click', () => change({ kind: 'change-server' }))
+el('plex-sign-in').addEventListener('click', () => change({ kind: 'plex-sign-in' }))
+el('plex-cancel').addEventListener('click', () => change({ kind: 'plex-cancel' }))
+el('plex-sign-out').addEventListener('click', () => change({ kind: 'plex-sign-out' }))
 el('defaults').addEventListener('click', () => change({ kind: 'defaults' }))
 el('check').addEventListener('click', () => change({ kind: 'check-updates' }))
 el('update').addEventListener('click', () => change({ kind: 'update' }))

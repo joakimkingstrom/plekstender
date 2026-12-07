@@ -26,6 +26,14 @@ The app carries its own copy of Play, built with it, and shows that at `app://pl
 - When the server doesn't answer as the app opens, the connect screen says so, as before. Play's page loaded again while the server's away comes from the app's copy, and Play carries on with what it has.
 - A build with no copy of Play (`npm start` without `npm run play`) always shows the server's.
 
+## Plex without Plekstender
+
+Play plays straight from Plex: Plekstender gives it the Plex server's addresses and a short-lived token for that server only (`/player/direct`). When Plekstender can't be reached, the app can give Play the same, if it's signed in to Plex itself (**Settings… → Plex → Sign in with Plex**):
+
+- The sign-in is Plex's PIN, approved in your browser, as Plekstender's is. The app is a Plex client of its own (its identifier is in `plex.json`), and keeps the token encrypted by the system (`safeStorage`: the Keychain, DPAPI, a Linux keyring). Where there's nowhere safe (Linux without a keyring), it's kept until the app quits.
+- Play asks with the bridge's `plexDirect(machine)` (version 4), for the Plex server Plekstender last said (Play keeps which, per server). The app finds the server's addresses on plex.tv, asks the server for a short-lived token, and gives Play those: never the account's own token. Play then plays as the same Plex player as before.
+- `src/plexAccount.ts` talks to Plex; `signInToPlex` and `plexWay` in `src/main.ts` keep the sign-in and answer Play.
+
 ## How it fits together
 
 - `src/main.ts`: the app (Electron's main process). It runs the window, tray, menu, shortcuts and notifications, and keeps the settings.
@@ -48,7 +56,7 @@ Kept in `settings.json` in the app's data folder:
 | Windows | `%APPDATA%\Plekstender`                     |
 | Linux   | `~/.config/Plekstender`                     |
 
-They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, the shortcuts, the notifications, keeping playing and updates. Each change counts at once.
+They're changed in the app's **Settings…** (⌘, on a Mac, Ctrl+, elsewhere, or from the tray): the server, signing in to Plex, the shortcuts, the notifications, keeping playing and updates. Each change counts at once.
 
 - **Shortcuts:** click one, then press the keys. Escape cancels. Keys another shortcut had move to this one (the window says so), and a shortcut another app already has is marked: it won't work until one of them gives the keys up. A key needs ⌘, ⌥ or ⌃ with it (Ctrl or Alt elsewhere), so it isn't taken from every app; F1–F24 can be on their own.
 - In the file, each shortcut is an [Electron accelerator](https://www.electronjs.org/docs/latest/api/accelerator), or `null` for none.
