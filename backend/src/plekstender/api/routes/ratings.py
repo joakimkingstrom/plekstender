@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -24,6 +25,15 @@ from plekstender.ratings.queue import build_queue
 from plekstender.ratings.service import NotRateable, set_rating, undo_last
 
 router = APIRouter(prefix="/api/servers/{server_id}", tags=["ratings"])
+
+
+def _not_ahead(at: dt.datetime | None) -> dt.datetime | None:
+    """A rating's time, never ahead of now (a clock that's fast), and with a time zone."""
+    if at is None:
+        return None
+    if at.tzinfo is None:
+        at = at.replace(tzinfo=dt.UTC)
+    return min(at, dt.datetime.now(dt.UTC))
 
 
 @router.post("/rate/queue", response_model=list[RateItemOut])
@@ -72,6 +82,7 @@ async def rate(
             server_id=us.server_id,
             rating_key=body.rating_key,
             rating=None if body.rating is None else float(body.rating),
+            rated_at=_not_ahead(body.rated_at),
         )
     except NotRateable as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Item not found") from exc
