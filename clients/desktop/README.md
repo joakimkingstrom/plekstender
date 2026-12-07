@@ -33,6 +33,8 @@ Play plays straight from Plex: Plekstender gives it the Plex server's addresses 
 - The sign-in is Plex's PIN, approved in your browser, as Plekstender's is. The app is a Plex client of its own (its identifier is in `plex.json`), and keeps the token encrypted by the system (`safeStorage`: the Keychain, DPAPI, a Linux keyring). Where there's nowhere safe (Linux without a keyring), it's kept until the app quits.
 - Play asks with the bridge's `plexDirect(machine)` (version 4), for the Plex server Plekstender last said (Play keeps which, per server). The app finds the server's addresses on plex.tv, asks the server for a short-lived token, and gives Play those: never the account's own token. Play then plays as the same Plex player as before.
 - `src/plexAccount.ts` talks to Plex; `signInToPlex` and `plexWay` in `src/main.ts` keep the sign-in and answer Play.
+- With Plekstender away as the app opens, the app shows its own Play all the same, when it's signed in to Plex. Play then goes on with Plex alone: from what it kept the last time Plekstender answered (who you are, your servers), with its Plex pages only (search, artists, albums, Plex's playlists, radios and mixes, read straight from Plex). It asks Plekstender again every minute, and is whole again once it answers. See `frontend/src/away.ts`.
+- A request Play sends on to a server that's away is given up after 20 seconds without an answer beginning, so Play isn't left waiting.
 
 ## How it fits together
 
