@@ -415,6 +415,28 @@ it('MOAR! by the artist: one of each song, nothing it added lately, nothing in t
   expect((await moarPick(5, 300, [301])).title).toBe('Lucky') // (nor another version of 301)
 })
 
+it('MOAR! away from Plekstender: remembers on the device, and tells Plekstender once it’s back', async () => {
+  ;(await import('../trackTable')).trackTable(5) // (kept on the device)
+  const first = await (await import('./moar')).moarPick(5, 300, [])
+  expect(moarSeen).toEqual([first.rating_key])
+  await vi.waitFor(async () => expect(await (await import('../onDevice')).onDevice('moar:5')).toBeTruthy())
+
+  // A reload, away: what it added lately is still left out; what it adds now is kept.
+  vi.resetModules()
+  ;(await import('../../away')).setAway(true)
+  asked.length = 0
+  const second = await (await import('./moar')).moarPick(5, 300, [])
+  expect(second.rating_key).not.toBe(first.rating_key)
+  await expect((await import('./moar')).moarPick(5, 300, [])).rejects.toMatchObject({ status: 404 })
+  expect(asked.filter((a) => a.path.includes('/moar/'))).toEqual([]) // (Plekstender not asked)
+
+  // Back: the sync pack tells Plekstender.
+  ;(await import('../../away')).setAway(false)
+  await (await import('./moar')).syncMoar(5)
+  expect(moarSeen).toEqual([first.rating_key, second.rating_key])
+  expect(await (await import('../onDevice')).onDevice('moar:5')).toEqual({ keys: [first.rating_key, second.rating_key], away: [] })
+})
+
 it('MOAR! that sounds alike: one of the closest few, not the very closest', async () => {
   const { moarPick, setMoar } = await import('./moar')
   setMoar('alike', 0.5)

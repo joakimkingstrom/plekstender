@@ -1,13 +1,15 @@
 import { api, unwrap } from '../api/client'
 import type { RadioStation } from '../api/radio'
 import { appFindsPlex } from '../away'
+import { syncMoar } from './dj/moar'
 import { askSource, sourceOnDevice, type KeptSource } from './dj/stations'
 import { dropFromDevice, keepOnDevice, keptKeys, onDevice } from './onDevice'
 import { trackTable } from './trackTable'
 
 /**
  * The sync pack: what the desktop app keeps from Plekstender, so Play goes on without it
- * (away.ts): the track table, your stations and the tracks each plays from. Kept fresh while
+ * (away.ts): the track table, your stations and the tracks each plays from, MOAR!'s memory
+ * (what it added while away sent on). Kept fresh while
  * Plekstender answers: looked at once an hour, a station's tracks asked again once a day (a
  * day old is fine). Only in the app: a browser can't play without Plekstender, so it keeps
  * only the track table (trackTable.ts).
@@ -29,6 +31,7 @@ export async function syncPack(serverId: number): Promise<void> {
   looked.set(serverId, Date.now())
   try {
     await trackTable(serverId)
+    await syncMoar(serverId)
     const stations = (await unwrap(
       api.GET('/api/servers/{server_id}/radio/stations', { params: { path: { server_id: serverId } } }),
     )) as RadioStation[]

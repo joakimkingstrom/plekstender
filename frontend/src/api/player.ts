@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { plexLevels, plexLyricsText } from '../player/plexDirect'
 import { parseLyrics, RANK } from '../player/lyricsParse'
-import { moarPick, type MoarPick } from '../player/dj/moar'
+import { forgetMoarKept, moarPick, type MoarPick } from '../player/dj/moar'
 import { api, unwrap, type Schemas } from './client'
 
 // Play queues are kept straight in Plex, by the player.
@@ -103,10 +103,9 @@ export function fetchMoarSeen(serverId: number): Promise<number> {
   return unwrap(api.GET('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then((r) => r.count)
 }
 
-export function forgetMoar(serverId: number): Promise<void> {
-  return unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } })).then(
-    () => undefined,
-  )
+export async function forgetMoar(serverId: number): Promise<void> {
+  await unwrap(api.DELETE('/api/servers/{server_id}/player/moar/seen', { params: { path: { server_id: serverId } } }))
+  await forgetMoarKept(serverId)
 }
 
 export type PlexMix = Schemas['PlexMixOut']
