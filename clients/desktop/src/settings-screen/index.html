@@ -22,6 +22,24 @@
       </section>
 
       <section>
+        <h2>Plex</h2>
+        <p class="hint">Signed in to Plex, the app can play from your Plex server when Plekstender can’t be reached.</p>
+        <div class="row">
+          <span id="plex-account"></span>
+          <button class="pill" id="plex-sign-in">Sign in with Plex</button>
+          <button class="pill" id="plex-cancel" hidden>Cancel</button>
+          <button class="icon tip" id="plex-sign-out" data-tip="Sign out of Plex" aria-label="Sign out of Plex" hidden>
+            <svg viewBox="0 0 24 24">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <path d="m16 17 5-5-5-5" />
+              <path d="M21 12H9" />
+            </svg>
+          </button>
+        </div>
+        <p class="note" id="plex-note" role="status" hidden></p>
+      </section>
+
+      <section>
         <div class="heading">
           <h2>Shortcuts</h2>
           <button class="icon tip" id="defaults" data-tip="Back to the defaults" aria-label="Back to the defaults">

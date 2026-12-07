@@ -7,12 +7,13 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 3
+export const BRIDGE_VERSION = 4
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
 // 3: the TV window is the app's: it goes full screen by itself on a display that isn't Play's
 //    (an Apple TV over AirPlay, as a separate display). Nothing new to call: Play's help says so.
+// 4: the way to Plex from the app (`plexDirect`), for when Plekstender can't give Play one.
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
@@ -43,6 +44,11 @@ export type NowPlaying = {
   rating: number | null
 }
 
+/** (4) The way to a Plex server, as the app finds it (plexAccount.ts): the server's addresses
+ * (its own network's first) and a short-lived token for it only; `client`: the app's Plex
+ * identifier. As Plekstender's `/player/direct` gives it. */
+export type PlexDirect = { connections: { uri: string; local: boolean }[]; token: string; client: string }
+
 export type NativeBridge = {
   version: number
   platform: 'darwin' | 'win32' | 'linux'
@@ -61,6 +67,9 @@ export type NativeBridge = {
   /** (2) Whether a two-finger sideways swipe goes back and forward: macOS's "Swipe between
    * pages" setting (on as it comes), and on elsewhere. */
   twoFingerSwipe: boolean
+  /** (4) The way to the Plex server `machine` (its machine identifier), when the app's signed
+   * in to Plex and the account has that server; else null. */
+  plexDirect(machine: string): Promise<PlexDirect | null>
 }
 
 /** The channels between the preload and the app's main process. */
@@ -75,4 +84,5 @@ export const CHANNEL = {
   history: 'plekstender:history',
   historyNow: 'plekstender:history-now',
   handles: 'plekstender:handles',
+  plexDirect: 'plekstender:plex-direct',
 } as const
