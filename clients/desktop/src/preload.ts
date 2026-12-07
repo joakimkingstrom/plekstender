@@ -22,7 +22,7 @@ const CHANNEL = {
   historyNow: 'plekstender:history-now',
   handles: 'plekstender:handles',
 }
-const BRIDGE_VERSION = 2
+const BRIDGE_VERSION = 3
 
 // (The app's version comes in on the command line: the sandbox has no other way to read it.)
 const app = process.argv.find((a) => a.startsWith('--plekstender-app='))?.slice('--plekstender-app='.length) ?? '0.0.0'

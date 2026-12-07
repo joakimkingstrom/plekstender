@@ -34,6 +34,7 @@ import { DEFAULTS, loadSettings, onScreen, saveSettings, type Settings } from '.
 import { settingsChange, settingsView, type SettingsChange } from './settingsScreen'
 import { ACTION_NAMES, assign, commandFor, toRegister, type Action } from './shortcuts'
 import { starsLabel, trayMenu, type Line } from './trayMenu'
+import { AIRPLAY_SETTINGS, isTvPage, tvDisplay, tvMenu, type Display as TvDisplay, type TvLine } from './tvScreen'
 import { EVERY, feedFor, newerRelease, RELEASES_API, updateLabel, type Release, type UpdateState } from './updates'
 
 const MAC = process.platform === 'darwin'
@@ -64,6 +65,10 @@ let update: UpdateState = { kind: 'idle' }
 let handled = new Set<'reload'>()
 /** The release being updated to. */
 let release: Release | null = null
+/** Play's TV window, kept by the app (tvScreen.ts), and the display it's full screen on (null:
+ * in a window). */
+let tvWin: BrowserWindow | null = null
+let tvOn: number | null = null
 
 // One app at a time: starting it again brings the window back (also the way back to it where
 // the system has no tray to click).
@@ -79,6 +84,7 @@ void app.whenReady().then(() => {
   guardPermissions()
   createWindow()
   createTray()
+  watchDisplays()
   setAppMenu()
   registerShortcuts()
   open()
@@ -144,6 +150,7 @@ function open() {
   if (!win) return
   if (!settings.server) return showConnect(null)
   now = null
+  closeTv() // (another server's, say)
   void win.loadURL(`${settings.server}/play`).catch(() => undefined)
 }
 
@@ -246,6 +253,11 @@ function reload(fully: boolean) {
 // work (Google won't sign in inside an app's window); the app waits until Plex says yes.
 app.on('web-contents-created', (_e, contents) => {
   contents.setWindowOpenHandler(({ url }) => {
+    // Play's TV window is the app's: one, and full screen on a TV when there is one.
+    if (isTvPage(url, settings.server)) {
+      openTv('auto')
+      return { action: 'deny' }
+    }
     if (settings.server && onServer(url, settings.server))
       return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } }
     if (opensOutside(url)) void shell.openExternal(url)
@@ -421,6 +433,8 @@ function setAppMenu() {
         label: 'Rate',
         submenu: ([1, 2, 3, 4, 5] as const).map((stars) => ({ label: starsLabel(stars), click: () => send({ kind: 'rate', stars }) })),
       },
+      { type: 'separator' },
+      { label: 'TV window', enabled: Boolean(settings.server), submenu: tvMenuItems() },
     ],
   }
   const template: MenuItemConstructorOptions[] = [
@@ -471,6 +485,121 @@ function setAppMenu() {
     { role: 'windowMenu' },
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+}
+
+// --- the TV window on a TV ---------------------------------------------------------------------
+
+const allDisplays = (): TvDisplay[] =>
+  screen.getAllDisplays().map((d) => ({ id: d.id, label: d.label ?? '', internal: Boolean(d.internal) }))
+
+/** The display Play's window is on. */
+const playDisplay = () => (win && !win.isDestroyed() ? screen.getDisplayMatching(win.getBounds()) : screen.getPrimaryDisplay()).id
+
+/** An Apple TV (or any display) joining: an open TV window goes full screen on it. One leaving
+ * with the TV window on it: back to a window. The menu follows either way. */
+function watchDisplays() {
+  screen.on('display-added', (_e, added) => {
+    const to = tvWin && !tvWin.isDestroyed() ? tvDisplay(allDisplays(), playDisplay(), added.id) : null
+    if (to) placeTv(to.id)
+    setAppMenu()
+  })
+  screen.on('display-removed', (_e, gone) => {
+    if (tvOn === gone.id) {
+      tvOn = null
+      tvWin?.setFullScreen(false)
+    }
+    setAppMenu()
+  })
+}
+
+/** Open the TV window (or bring it forward): full screen on a display that isn't Play's
+ * (`auto`: the newest, if there is one), or in a window. */
+function openTv(where: 'auto' | 'window' | number) {
+  if (!settings.server) return
+  const target = () =>
+    where === 'window'
+      ? null
+      : where === 'auto'
+        ? tvDisplay(allDisplays(), playDisplay())
+        : (allDisplays().find((d) => d.id === where) ?? null)
+  if (tvWin && !tvWin.isDestroyed()) {
+    const to = target()
+    if (to) placeTv(to.id)
+    else if (where === 'window' && tvWin.isFullScreen()) tvWin.setFullScreen(false)
+    tvWin.show()
+    return
+  }
+  const w = new BrowserWindow({
+    width: 1280,
+    height: 720,
+    title: 'Plekstender TV',
+    backgroundColor: '#000000',
+    show: false,
+    autoHideMenuBar: true,
+    icon: MAC ? undefined : ICON,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false },
+  })
+  tvWin = w
+  tvOn = null
+  w.on('leave-full-screen', () => {
+    tvOn = null
+    setAppMenu()
+  })
+  w.on('closed', () => {
+    if (tvWin === w) tvWin = null
+    tvOn = null
+    setAppMenu()
+  })
+  w.once('ready-to-show', () => {
+    w.show()
+    const to = target()
+    if (to) placeTv(to.id)
+    setAppMenu()
+  })
+  void w.loadURL(`${settings.server}/tv`).catch(() => undefined)
+}
+
+/** The TV window full screen on a display (out of full screen first, if it's on another). */
+function placeTv(id: number) {
+  const w = tvWin
+  if (!w || w.isDestroyed() || tvOn === id) return
+  const go = () => {
+    const d = screen.getAllDisplays().find((x) => x.id === id)
+    if (!d || w.isDestroyed()) return
+    // (Onto that display first: full screen happens where the window is.)
+    const { x, y, width, height } = d.workArea
+    const size = { width: Math.min(1280, width), height: Math.min(720, height) }
+    w.setBounds({ x: x + Math.round((width - size.width) / 2), y: y + Math.round((height - size.height) / 2), ...size })
+    w.setFullScreen(true)
+    tvOn = id
+    setAppMenu()
+  }
+  if (w.isFullScreen()) {
+    w.once('leave-full-screen', () => setTimeout(go, 0))
+    w.setFullScreen(false)
+  } else go()
+}
+
+function closeTv() {
+  if (tvWin && !tvWin.isDestroyed()) tvWin.close()
+  tvWin = null
+  tvOn = null
+}
+
+function tvMenuItems(): MenuItemConstructorOptions[] {
+  const open = Boolean(tvWin && !tvWin.isDestroyed())
+  return tvMenu(allDisplays(), playDisplay(), open, tvOn, MAC).map((line: TvLine): MenuItemConstructorOptions => {
+    switch (line.kind) {
+      case 'on':
+        return { label: line.label, type: 'checkbox', checked: line.checked, click: () => openTv(line.display) }
+      case 'window':
+        return { label: line.label, type: 'checkbox', checked: line.checked, click: () => openTv('window') }
+      case 'airplay':
+        return { label: line.label, click: () => void shell.openExternal(AIRPLAY_SETTINGS) }
+      case 'separator':
+        return { type: 'separator' }
+    }
+  })
 }
 
 // --- updating itself ----------------------------------------------------------------------------

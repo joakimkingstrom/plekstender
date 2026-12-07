@@ -7,10 +7,12 @@
  * checks `version` before using what's new. (Only types here: the preload can't load more.)
  */
 
-export const BRIDGE_VERSION = 2
+export const BRIDGE_VERSION = 3
 // 1: what's playing, and the commands.
 // 2: going back and forward (`onHistory`, `twoFingerSwipe`), and Reload done by Play (`handles`,
 //    the `reload` command).
+// 3: the TV window is the app's: it goes full screen by itself on a display that isn't Play's
+//    (an Apple TV over AirPlay, as a separate display). Nothing new to call: Play's help says so.
 
 /** What the app asks Play to do: from a shortcut, the tray or the menu. */
 export type Command =
