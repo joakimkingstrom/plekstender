@@ -26,11 +26,13 @@ from plekstender.api.schemas import (
     RadioStationOut,
     StationRules,
     StationSource,
+    StationSourceOut,
     StationSpec,
 )
 from plekstender.db.models import PlaylistArtPreset, RadioStation, User, UserServer
 from plekstender.history.insights import LONG_UNHEARD_ENOUGH, long_unheard_keys
 from plekstender.player import guest_dj, radio
+from plekstender.player.station_source import source_keys
 from plekstender.playlists import images
 from plekstender.playlists.artwork import ArtStyle
 from plekstender.playlists.definition import Dials
@@ -272,6 +274,16 @@ async def delete_station(server_id: int, station_id: int, db: DbDep, user: UserD
     await db.delete(await _station(db, us, station_id))
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/source", response_model=StationSourceOut)
+async def station_source(
+    server_id: int, body: StationSpec, db: DbDep, user: UserDep
+) -> StationSourceOut:
+    """A station's tracks to pick from (sent as it is, so a draft plays too): the player's DJ
+    picks from them, and the track table."""
+    us = await get_user_server(db, user, server_id)
+    return StationSourceOut(keys=await source_keys(db, us, user.id, body))
 
 
 @router.post("/next", response_model=RadioNextOut)

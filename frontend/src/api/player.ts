@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { plexLevels, plexLyricsText } from '../player/plexDirect'
 import { parseLyrics, RANK } from '../player/lyricsParse'
+import { moarPick, type MoarPick } from '../player/dj/moar'
 import { api, unwrap, type Schemas } from './client'
 
 // Play queues are kept straight in Plex, by the player.
@@ -90,16 +91,12 @@ export async function fetchLyrics(serverId: number, ratingKey: number): Promise<
 
 /** Move an item to after another (null: to the start). */
 /** Take an item out of the queue. */
-export type MoarPick = Schemas['MoarOut']
+export type { MoarPick } from '../player/dj/moar'
 
-/** The song MOAR! adds after this one (by the person's MOAR! settings); 404: nothing new. */
+/** The track MOAR! adds after this one (by the person's MOAR! settings), picked in the player;
+ * 404: nothing new. */
 export function fetchMoar(serverId: number, ratingKey: number, exclude: number[]): Promise<MoarPick> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/player/moar', {
-      params: { path: { server_id: serverId } },
-      body: { rating_key: ratingKey, exclude: exclude.slice(0, 500) },
-    }),
-  )
+  return moarPick(serverId, ratingKey, exclude.slice(0, 500))
 }
 
 export function fetchMoarSeen(serverId: number): Promise<number> {

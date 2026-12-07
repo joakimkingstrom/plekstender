@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as dt
+import json
 import logging
 import re
 from collections import Counter
@@ -16,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,6 +51,7 @@ from plekstender.api.schemas import (
     QueueExtrasOut,
     QueueTrackExtra,
     StationOut,
+    TrackTableOut,
 )
 from plekstender.config import Settings
 from plekstender.cover_songs import settled
@@ -69,6 +71,7 @@ from plekstender.player import transcode
 from plekstender.player.lyrics import Kind as LyricsKind
 from plekstender.player.lyrics import Line as LyricLine
 from plekstender.player.lyrics import from_files as lyrics_from_files
+from plekstender.player.track_table import track_table, version_of
 from plekstender.plex.server import PlexServerClient
 from plekstender.plex.tv import PlexError
 from plekstender.security.crypto import TokenCipher
@@ -177,6 +180,25 @@ async def _extras(
 
 
 # --- straight from Plex -----------------------------------------------------------------
+
+
+@router.get("/track-table", response_model=TrackTableOut)
+async def get_track_table(
+    server_id: int,
+    db: DbDep,
+    user: UserDep,
+    if_none_match: Annotated[str | None, Header()] = None,
+) -> Response:
+    """Every track the person can see, by column, for the player's DJs (kept by the player,
+    asked again now and then: 304 when it hasn't changed)."""
+    us = await get_user_server(db, user, server_id)
+    table = await track_table(db, us, user.id)
+    version = version_of(table)
+    headers = {"ETag": f'"{version}"', "Cache-Control": "private, no-cache"}
+    if if_none_match and if_none_match.strip('W/"') == version:
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+    body = json.dumps({"version": version, **table}, separators=(",", ":"))
+    return Response(body, media_type="application/json", headers=headers)
 
 
 @router.post("/direct", response_model=PlexDirectOut)

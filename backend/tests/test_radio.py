@@ -235,3 +235,27 @@ async def test_not_heard_in_ten_years(
     # Deleted, it stays gone.
     await owner.delete(f"{url}/{unheard['id']}", headers=CSRF)
     assert "unheard" not in [s["ready_made"] for s in (await owner.get(url)).json()]
+
+
+@pytest.mark.db
+async def test_a_stations_source(app: FastAPI, plex: FakePlex) -> None:
+    """What the player's DJ picks from: one version of each track, without what's left out."""
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/radio/source"
+    whole = await owner.post(url, json={"source": {"kind": "library"}}, headers=CSRF)
+    assert whole.status_code == 200, whole.text
+    keys = whole.json()["keys"]
+    # Karma Police once (301, the earlier release; not 302, its remaster).
+    assert sorted(keys) == [300, 301, 303, 304, 305]
+    # An artist's station plays from the whole library too (it starts there).
+    artist = await owner.post(url, json={"source": {"kind": "artist", "ref": 101}}, headers=CSRF)
+    assert sorted(artist.json()["keys"]) == sorted(keys)
+    # Left out: Radiohead.
+    calm = {
+        "source": {"kind": "library"},
+        "left_out": [{"kind": "artist", "key": 100, "name": "R"}],
+    }
+    assert sorted((await owner.post(url, json=calm, headers=CSRF)).json()["keys"]) == [304, 305]
+    # A playlist that isn't theirs: nothing.
+    none = await owner.post(url, json={"source": {"kind": "playlist", "ref": 999}}, headers=CSRF)
+    assert none.json() == {"keys": []}

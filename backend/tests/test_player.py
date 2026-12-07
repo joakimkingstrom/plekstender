@@ -320,3 +320,43 @@ async def test_straight_from_plex(app: FastAPI, plex: FakePlex) -> None:
     # Only one's own server, and not without the CSRF header.
     assert (await owner.post("/api/servers/999/player/direct", headers=CSRF)).status_code == 404
     assert (await owner.post(f"/api/servers/{sid}/player/direct")).status_code == 403
+
+
+async def test_the_track_table(app: FastAPI, plex: FakePlex) -> None:
+    """Every track the person can see, by column, for the player's DJs; asked again with its
+    version, 304 until something changes."""
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/player/track-table"
+    got = await owner.get(url)
+    assert got.status_code == 200, got.text
+    t = got.json()
+    tracks = t["tracks"]
+    assert tracks["key"] == [300, 301, 302, 303, 304, 305]
+    assert all(len(col) == 6 for col in tracks.values())
+    assert t["sections"] == ["3"] and set(tracks["section"]) == {0}
+    at = tracks["key"].index(300)
+    assert (tracks["title"][at], tracks["artist"][at], tracks["album"][at]) == (
+        "Paranoid Android",
+        100,
+        200,
+    )
+    assert tracks["rating"][at] == 10.0 and tracks["plays"][at] == 5
+    assert tracks["heard"][at] is not None and tracks["heard"][tracks["key"].index(301)] is None
+    assert tracks["title_norm"][tracks["key"].index(302)] == tracks["title_norm"][1]  # (versions)
+    assert tracks["energy"][at] is not None  # (its moods, styles and genres, its album's)
+    assert t["by"][tracks["by"][at]] and tracks["by"][at] == tracks["by"][1]  # (both Radiohead)
+    assert dict(zip(t["albums"]["key"], t["albums"]["year"], strict=True))[200] == 1997
+    assert dict(zip(t["artists"]["key"], t["artists"]["name"], strict=True))[101] == "Portishead"
+
+    etag = got.headers["etag"]
+    assert etag == f'"{t["version"]}"'
+    again = await owner.get(url, headers={"If-None-Match": etag})
+    assert again.status_code == 304 and not again.content
+
+    # Another person sees only what Plex lets them.
+    friend, _ = await sign_in(app, plex, "friend-token")
+    fsid = await connect(friend)
+    await run_queued_syncs()
+    theirs = (await friend.get(f"/api/servers/{fsid}/player/track-table")).json()
+    assert 305 not in theirs["tracks"]["key"]
+    assert theirs["tracks"]["rating"][theirs["tracks"]["key"].index(304)] == 6.0

@@ -8,6 +8,8 @@ import { applyAppColours } from '../accent'
 import { applyPointers } from '../pointers'
 import { usePlayingColour } from '../player/coverColour'
 import { goBack, setFades, setHistory, setLevelling, setPlayerOptions, usePlayer } from '../player/engine'
+import { setBridge } from '../player/dj/guest'
+import { setMoar } from '../player/dj/moar'
 import { setQuality } from '../player/quality'
 import { serveTvWindow } from '../player/tv'
 import { useStyle, useTheme } from '../theme'
@@ -209,6 +211,8 @@ export function Layout() {
   )
   // Plays recorded in Plex, or (history off) not.
   useEffect(() => setHistory(playerSettings.history), [playerSettings.history])
+  useEffect(() => setBridge(playerSettings.bridge_min, playerSettings.bridge_max), [playerSettings.bridge_min, playerSettings.bridge_max])
+  useEffect(() => setMoar(playerSettings.moar_mode, playerSettings.moar_pick), [playerSettings.moar_mode, playerSettings.moar_pick])
   // The engine follows the quality chosen (for Wi-Fi and wired, and for mobile data).
   useEffect(
     () => setQuality({ home: playerSettings.quality, mobile: playerSettings.quality_mobile }),

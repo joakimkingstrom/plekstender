@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { guestSongs } from '../player/dj/guest'
+import { nextSongs } from '../player/dj/stations'
 import { api, unwrap, type Schemas } from './client'
 
 /** Plekstender's own radio stations (Play → Radios) and the radio engine's next songs. */
@@ -76,12 +78,8 @@ export function fetchRadioNext(
   count: number,
   elapsedS: number,
 ): Promise<RadioSong[]> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/radio/next', {
-      params: { path: { server_id: serverId } },
-      body: { station, history: history.slice(-500), count, elapsed_s: Math.max(0, Math.round(elapsedS)) },
-    }),
-  ).then((r) => r.songs)
+  // (Picked in the player itself, from the station's source, the track table and Plex.)
+  return nextSongs(serverId, station, history.slice(-500), count, Math.max(0, Math.round(elapsedS)))
 }
 
 export type GuestDj = Schemas['GuestDjIn']['dj']
@@ -90,12 +88,8 @@ export type GuestDj = Schemas['GuestDjIn']['dj']
  * that just started), on the way to `next` (the next of yours). `close`: the bridge put none in
  * because the two already sound close enough (not because it found nothing). */
 export function fetchGuestDj(serverId: number, body: Schemas['GuestDjIn']): Promise<{ songs: RadioSong[]; close: boolean }> {
-  return unwrap(
-    api.POST('/api/servers/{server_id}/radio/dj', {
-      params: { path: { server_id: serverId } },
-      body: { ...body, avoid: body.avoid?.slice(-2000) },
-    }),
-  ).then((r) => ({ songs: r.songs, close: r.close ?? false }))
+  // (Picked in the player itself: the track table, and Plex for what sounds alike.)
+  return guestSongs(serverId, body.dj, body.after, body.next ?? null, body.avoid ?? [])
 }
 
 /** Just what the engine needs of a station (a saved one, a draft, or one with its dials turned). */

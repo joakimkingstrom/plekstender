@@ -44,9 +44,9 @@ async def test_moar_by_the_artist(app: FastAPI, plex: FakePlex) -> None:
     assert second["artist"] == "Radiohead"
     # Both added lately: nothing new.
     assert (await moar()).status_code == 404
-    assert (await owner.get(f"{url}/seen")).json() == {"count": 2}
+    assert (await owner.get(f"{url}/seen")).json()["count"] == 2
     assert (await owner.delete(f"{url}/seen", headers=CSRF)).status_code == 204
-    assert (await owner.get(f"{url}/seen")).json() == {"count": 0}
+    assert (await owner.get(f"{url}/seen")).json() == {"count": 0, "keys": []}
     # What's in the queue already isn't picked (nor another version of it).
     only = (await moar([301])).json()
     assert only["title"] == "Lucky"
@@ -72,3 +72,16 @@ async def test_moar_that_sounds_alike(app: FastAPI, plex: FakePlex) -> None:
     # No sonic analysis for a song: by the artist instead.
     got = await owner.post(url, json={"rating_key": 303}, headers=CSRF)
     assert got.status_code == 200 and got.json()["artist"] == "Radiohead"
+
+
+@pytest.mark.db
+async def test_moar_remembers_what_the_player_added(app: FastAPI, plex: FakePlex) -> None:
+    """MOAR! picks in the player; Plekstender keeps what it added for 30 days."""
+    owner, sid = await owner_with_library(app, plex)
+    url = f"/api/servers/{sid}/player/moar/seen"
+    for key in (303, 301, 303):
+        added = await owner.post(url, json={"rating_key": key}, headers=CSRF)
+        assert added.status_code == 204, added.text
+    assert (await owner.get(url)).json() == {"count": 2, "keys": [301, 303]}
+    assert (await owner.delete(url, headers=CSRF)).status_code == 204
+    assert (await owner.get(url)).json() == {"count": 0, "keys": []}

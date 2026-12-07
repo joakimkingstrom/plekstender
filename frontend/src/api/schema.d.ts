@@ -2285,6 +2285,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/track-table": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Track Table
+         * @description Every track the person can see, by column, for the player's DJs (kept by the player,
+         *     asked again now and then: 304 when it hasn't changed).
+         */
+        get: operations["get_track_table_api_servers__server_id__player_track_table_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/direct": {
         parameters: {
             query?: never;
@@ -2528,7 +2549,11 @@ export interface paths {
         /** Moar Seen */
         get: operations["moar_seen_api_servers__server_id__player_moar_seen_get"];
         put?: never;
-        post?: never;
+        /**
+         * Moar Added
+         * @description MOAR! (picking in the player) added this song: it's left out for 30 days.
+         */
+        post: operations["moar_added_api_servers__server_id__player_moar_seen_post"];
         /**
          * Moar Forget
          * @description Forget what MOAR! has added (it may pick those again).
@@ -2631,6 +2656,27 @@ export interface paths {
         get: operations["station_picture_api_servers__server_id__radio_stations__station_id__picture_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/servers/{server_id}/radio/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Station Source
+         * @description A station's tracks to pick from (sent as it is, so a draft plays too): the player's DJ
+         *     picks from them, and the track table.
+         */
+        post: operations["station_source_api_servers__server_id__radio_source_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11945,6 +11991,14 @@ export interface components {
             duration_ms: number | null;
         };
         /**
+         * MoarAddedIn
+         * @description A song MOAR! (in the player) just added: left out for 30 days.
+         */
+        MoarAddedIn: {
+            /** Rating Key */
+            rating_key: number;
+        };
+        /**
          * MoarIn
          * @description The song playing, and the songs already in the queue around it (not picked again).
          */
@@ -11970,6 +12024,11 @@ export interface components {
              * @description Songs MOAR! has added in the last 30 days (left out).
              */
             count: number;
+            /**
+             * Keys
+             * @description Those songs.
+             */
+            keys?: number[];
         };
         /** MusicBrainzContactIn */
         MusicBrainzContactIn: {
@@ -15385,6 +15444,15 @@ export interface components {
             name?: string | null;
         };
         /**
+         * StationSourceOut
+         * @description A station's tracks to pick from (the player's DJ picks), one version of each, without
+         *     what it leaves out.
+         */
+        StationSourceOut: {
+            /** Keys */
+            keys: number[];
+        };
+        /**
          * StationSpec
          * @description What a station plays (all the radio engine needs: a draft can be tried as it is).
          */
@@ -15561,6 +15629,79 @@ export interface components {
             incremental_minutes: number;
             /** Full Days */
             full_days: number;
+        };
+        /** TableAlbums */
+        TableAlbums: {
+            /** Key */
+            key: number[];
+            /** Year */
+            year: (number | null)[];
+        };
+        /** TableArtists */
+        TableArtists: {
+            /** Key */
+            key: number[];
+            /** Name */
+            name: (string | null)[];
+        };
+        /**
+         * TableTracks
+         * @description One list per column, each track at the same place in each.
+         */
+        TableTracks: {
+            /** Key */
+            key: number[];
+            /**
+             * Section
+             * @description Its library: a place in `sections`.
+             */
+            section: number[];
+            /** Artist */
+            artist: (number | null)[];
+            /** Album */
+            album: (number | null)[];
+            /** Title */
+            title: string[];
+            /**
+             * Title Norm
+             * @description The title it's matched by across versions.
+             */
+            title_norm: string[];
+            /**
+             * Credit
+             * @description The artist it's credited to, when not the album's artist.
+             */
+            credit: (string | null)[];
+            /**
+             * By
+             * @description Who it's by, matched across albums (compilations too): a place in `by`.
+             */
+            by: (number | null)[];
+            /**
+             * Popularity
+             * @description Last.fm listeners (0: not known).
+             */
+            popularity: number[];
+            /**
+             * Rating
+             * @description The person's, 0-10.
+             */
+            rating: (number | null)[];
+            /**
+             * Energy
+             * @description -1 calm ... 1 loud, when anything says.
+             */
+            energy: (number | null)[];
+            /**
+             * Heard
+             * @description When last heard (Plex's last play or a listen in the history), Unix seconds.
+             */
+            heard: (number | null)[];
+            /**
+             * Plays
+             * @description How often (Plex's plays or the history's listens).
+             */
+            plays: number[];
         };
         /** TagAlbum */
         TagAlbum: {
@@ -16487,6 +16628,27 @@ export interface components {
             versions: number;
             /** @description A cover: whose song it is, as SecondHandSongs or MusicBrainz say (looked up when an admin turned cover songs on); None: not known as one. */
             cover_of?: components["schemas"]["TrackCover"] | null;
+        };
+        /**
+         * TrackTableOut
+         * @description What the player's DJs need to know of every track the person can see, by column.
+         */
+        TrackTableOut: {
+            /**
+             * Version
+             * @description Asked again with it (If-None-Match): 304 if unchanged.
+             */
+            version: string;
+            /** Sections */
+            sections: string[];
+            /**
+             * By
+             * @description Who tracks are by, as matched across albums.
+             */
+            by: string[];
+            artists: components["schemas"]["TableArtists"];
+            albums: components["schemas"]["TableAlbums"];
+            tracks: components["schemas"]["TableTracks"];
         };
         /** TracklistTrack */
         TracklistTrack: {
@@ -20961,6 +21123,39 @@ export interface operations {
             };
         };
     };
+    get_track_table_api_servers__server_id__player_track_table_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-none-match"?: string | null;
+            };
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrackTableOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     direct_api_servers__server_id__player_direct_post: {
         parameters: {
             query?: never;
@@ -21350,6 +21545,39 @@ export interface operations {
             };
         };
     };
+    moar_added_api_servers__server_id__player_moar_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoarAddedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     moar_forget_api_servers__server_id__player_moar_seen_delete: {
         parameters: {
             query?: never;
@@ -21636,6 +21864,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    station_source_api_servers__server_id__radio_source_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StationSpec"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationSourceOut"];
+                };
             };
             /** @description Validation Error */
             422: {

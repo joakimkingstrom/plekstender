@@ -274,3 +274,45 @@ export function resetDirect(): void {
   finding = null
   streams.clear()
 }
+
+// --- what sounds alike (Plex's sonic analysis, with Plex Pass) --------------------------------
+
+/** A track as Plex lists it among the alike or along a path. */
+export type PlexTrack = { key: number; title: string; artist: string | null; type: string }
+
+const tracksOf = (container: Record<string, unknown>): PlexTrack[] =>
+  ((container.Metadata as Record<string, unknown>[] | undefined) ?? [])
+    .map((m) => ({
+      key: Number(m.ratingKey),
+      title: String(m.title ?? ''),
+      artist: (m.originalTitle as string | undefined) ?? (m.grandparentTitle as string | undefined) ?? null,
+      type: String(m.type ?? 'track'),
+    }))
+    .filter((t) => Number.isInteger(t.key) && t.key > 0)
+
+/** The tracks that sound most like one, closest first; none without Plex's sonic analysis (or
+ * a way to Plex). */
+export async function plexNearest(serverId: number, ratingKey: number, limit = 40): Promise<PlexTrack[]> {
+  try {
+    return tracksOf(await plexCall(serverId, 'GET', `/library/metadata/${ratingKey}/nearest`, { limit, maxDistance: 0.25 }))
+  } catch {
+    return []
+  }
+}
+
+/** The tracks Plex's sonic path leads along from one to the other, in order (the two ends left
+ * out), as Plexamp's DJs ask for it; none without the analysis. */
+export async function plexSonicPath(serverId: number, section: string, start: number, end: number): Promise<number[]> {
+  try {
+    const path = await plexCall(serverId, 'GET', `/library/sections/${section}/computePath`, {
+      startID: start,
+      endID: end,
+      excludeElements: 'Media,Genre,Mood,Style',
+    })
+    return tracksOf(path)
+      .map((t) => t.key)
+      .filter((k) => k !== start && k !== end)
+  } catch {
+    return []
+  }
+}
