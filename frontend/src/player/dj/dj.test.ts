@@ -108,6 +108,11 @@ beforeEach(() => {
         // (One version of each: Karma Police from OK Computer.)
         return json({ keys: ROWS.filter((r) => r[0] !== 302 && !out.has(r[3])).map((r) => r[0]) })
       }
+      if (url.pathname.endsWith('/radio/stations'))
+        return json([
+          { ...library, id: 1, name: 'Everything' },
+          { ...calmer, id: 2, name: 'No Radiohead' },
+        ])
       if (url.pathname.endsWith('/player/moar/seen')) {
         if (input.method === 'POST') moarSeen.push((body as { rating_key: number }).rating_key)
         return input.method === 'POST' ? new Response(null, { status: 204 }) : json({ count: moarSeen.length, keys: moarSeen })
@@ -275,6 +280,7 @@ it('finds one from the same era', async () => {
 // --- the stations --------------------------------------------------------------------------
 
 const library = { source: { kind: 'library' as const }, dj: 'none' as const, left_out: [], dials: { popularity: 0, rating: 0, energy: 0 } }
+const calmer = { ...library, left_out: [{ kind: 'artist' as const, key: 100, name: 'Radiohead' }] }
 
 it('plays a station: never what it played, what’s left out stays out', async () => {
   const { nextSongs } = await import('./stations')
@@ -293,6 +299,41 @@ it('plays a station: never what it played, what’s left out stays out', async (
   // The source is asked for once, then kept.
   await nextSongs(5, library, [], 1, 0, rng)
   expect(asked.filter((a) => a.path.endsWith('/radio/source'))).toHaveLength(2)
+})
+
+it('the sync pack (in the app): your stations and what they play from, kept for playing away', async () => {
+  ;(window as { plekstender?: unknown }).plekstender = { native: { version: 4, plexDirect: async () => null } }
+  try {
+    const { syncPack } = await import('../syncPack')
+    await syncPack(5)
+    expect(asked.filter((a) => a.path.endsWith('/radio/source'))).toHaveLength(2)
+    await syncPack(5) // (looked at once an hour)
+    expect(asked.filter((a) => a.path.endsWith('/radio/stations'))).toHaveLength(1)
+    await vi.waitFor(async () => expect(await (await import('../onDevice')).keptKeys('source:')).toHaveLength(2))
+
+    // A reload, away from Plekstender: your stations play from what was kept.
+    vi.resetModules()
+    ;(await import('../../away')).setAway(true)
+    asked.length = 0
+    expect((await (await import('../syncPack')).keptStations(5)).map((s) => s.name)).toEqual(['Everything', 'No Radiohead'])
+    const { nextSongs } = await import('./stations')
+    const { seeded } = await variety()
+    const songs = await nextSongs(5, calmer, [], 3, 0, seeded(3))
+    expect(songs.length).toBeGreaterThan(0)
+    expect(songs.map((s) => s.artist)).not.toContain('Radiohead')
+    expect(asked.filter((a) => !a.path.startsWith('/library'))).toEqual([]) // (Plekstender not asked)
+    // One never kept (an artist's radio started away): it says so.
+    await expect(nextSongs(5, { ...library, source: { kind: 'artist', ref: 101 } }, [], 1, 0, seeded(1))).rejects.toThrow(
+      /hasn’t been kept/,
+    )
+  } finally {
+    delete (window as { plekstender?: unknown }).plekstender
+  }
+})
+
+it('a browser keeps no sync pack (it can’t play without Plekstender)', async () => {
+  await (await import('../syncPack')).syncPack(5)
+  expect(asked).toEqual([])
 })
 
 it('leans the way the dials say', async () => {

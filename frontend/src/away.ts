@@ -49,7 +49,7 @@ export function forgetForAway(): void {
 }
 
 /** Whether Play's in the desktop app, which can find Plex itself (bridge 4). */
-function appFindsPlex(): boolean {
+export function appFindsPlex(): boolean {
   const native = (window as { plekstender?: { native?: { version?: unknown; plexDirect?: unknown } } }).plekstender?.native
   return typeof native?.version === 'number' && native.version >= 4 && typeof native.plexDirect === 'function'
 }

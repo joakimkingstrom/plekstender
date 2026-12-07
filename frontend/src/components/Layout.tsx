@@ -34,6 +34,7 @@ import { Shortcuts } from './Shortcuts'
 import { PlaySidebar } from './PlaySidebar'
 import { RememberPlays } from './RememberPlays'
 import { sendKeptRatings } from '../api/keptRatings'
+import { syncPack } from '../player/syncPack'
 import { staleTable } from '../player/trackTable'
 import { libraryKeys, useActiveServer } from '../api/library'
 import { QuickMenu } from './QuickMenu'
@@ -226,6 +227,14 @@ export function Layout() {
       for (const serverId of sent) void qc.invalidateQueries({ queryKey: libraryKeys.library(serverId) })
     })
   }, [away, unreachable, meId, qc])
+  // The sync pack (in the app): kept fresh while Plekstender answers, for a time it doesn't.
+  const activeId = active?.id
+  useEffect(() => {
+    if (away || unreachable || meId === undefined || activeId === undefined) return
+    void syncPack(activeId)
+    const timer = setInterval(() => void syncPack(activeId), 60 * 60_000)
+    return () => clearInterval(timer)
+  }, [away, unreachable, meId, activeId])
   // The engine follows the fade settings.
   useEffect(
     () =>
