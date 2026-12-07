@@ -52,9 +52,13 @@ let served: ReturnType<typeof queue>
 /** Answers for other paths (by the path's end), instead of the queue. */
 const answers = new Map<string, unknown>()
 const requests: { method: string; path: string; search: string; body: unknown; player: string | null }[] = []
+/** Hosts that don't answer. */
+const unreachable = new Set<string>()
 
-const fetchMock = vi.fn(async (input: Request) => {
+const fetchMock = vi.fn(async (request: Request | string, init?: RequestInit) => {
+  const input = typeof request === 'string' ? new Request(request, init) : request
   const url = new URL(input.url)
+  if (unreachable.has(url.host)) throw new TypeError('Failed to fetch')
   const body =
     input.method === 'GET'
       ? null
@@ -81,6 +85,7 @@ beforeEach(() => {
   localStorage.clear()
   requests.length = 0
   answers.clear()
+  unreachable.clear()
   vi.stubGlobal('fetch', fetchMock)
   const proto = HTMLMediaElement.prototype
   Object.defineProperty(proto, 'paused', {
@@ -654,6 +659,43 @@ it('MOAR! adds after the playing song, and after the MOAR! songs before it', asy
   await e.moar()
   expect(adds()[1]).toEqual({ rating_keys: [311], after_item_id: 600 })
   expect(e.getPlayerState().moar).toEqual([600, 601])
+})
+
+it('straight from Plex: the file as it is from the Plex address that answers; through Plekstender once one fails', async () => {
+  const PLEX = 'https://10-0-0-2.abc.plex.direct:32400'
+  served = queue(songs([300, 301, 302]).map((x) => ({ ...x, part: `/library/parts/${x.rating_key}/1/file.flac` })))
+  answers.set('/player/direct', {
+    connections: [
+      { uri: 'http://10.0.0.2:32400', local: true },
+      { uri: PLEX, local: false },
+    ],
+    token: 'transient-abc',
+  })
+  answers.set('/identity', { MediaContainer: { machineIdentifier: 'home' } })
+  unreachable.add('10.0.0.2:32400')
+  const e = await engine()
+  await e.start(5, { kind: 'album', key: 200 }, 'OK Computer')
+  await flush()
+  await flush()
+  // The first through Plekstender (Plex not found yet); the next, loaded ahead, from Plex.
+  const els = e.deckElements()
+  const srcs = () => els.map((el) => el.src)
+  const fromPlex = `${PLEX}/library/parts/301/1/file.flac?X-Plex-Token=transient-abc`
+  await e.next()
+  await flush()
+  expect(srcs()).toContain(fromPlex)
+  const el = els.find((x) => x.src === fromPlex)!
+  expect(el.crossOrigin).toBe('anonymous')
+  expect(e.playingFromPlex()).toBe(true)
+  // (The first address didn't answer; the next did.)
+  expect(requests.filter((r) => r.path === '/identity')).toHaveLength(1)
+
+  // It fails: through Plekstender, this one again and all after it.
+  el.dispatchEvent(new Event('error'))
+  await flush()
+  expect(el.src).toContain('/api/servers/5/player/tracks/301/stream')
+  expect(el.hasAttribute('crossorigin')).toBe(false)
+  expect(e.playingFromPlex()).toBe(false)
 })
 
 it('a DJ on what plays: its tracks go in after each of yours as it starts, not after its own', async () => {

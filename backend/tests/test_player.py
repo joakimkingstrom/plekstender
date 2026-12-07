@@ -95,6 +95,7 @@ async def test_queues(app: FastAPI, plex: FakePlex) -> None:
     assert (first["album_gain"], first["album_peak"]) == (-4.2, 0.99)
     assert first["start_ramp"][:2] == [[-51.0, 0.0], [-9.76, 0.4]]
     assert first["end_ramp"][-1] == [6.35, 10.55]
+    assert first["part"] == "/library/parts/300/1/file.flac"  # (to play it straight from Plex)
     # Plex was asked as this browser's own player.
     assert any(p.endswith(f"-{PLAYER}") for p in plex.queues.players)
 
@@ -670,3 +671,27 @@ async def test_recently_played_albums(app: FastAPI, plex: FakePlex) -> None:
         (200, "OK Computer"),
     ]
     assert got[0]["subtitle"] == "Radiohead"
+
+
+async def test_straight_from_plex(app: FastAPI, plex: FakePlex) -> None:
+    """A player that plays straight from Plex gets Plex's addresses (its own network's first,
+    not the relay) and a short-lived token for that server only, never the person's own."""
+    owner, sid = await owner_with_library(app, plex)
+    got = await owner.post(f"/api/servers/{sid}/player/direct", headers=CSRF)
+    assert got.status_code == 200, got.text
+    assert got.headers["cache-control"] == "no-store"
+    body = got.json()
+    assert body == {
+        "connections": [{"uri": "https://10-0-0-2.abc.plex.direct:32400", "local": True}],
+        "token": "transient-srv-owner",
+    }
+    # Plex with no token to give: none (the player plays through Plekstender).
+    plex.router.get("https://10-0-0-2.abc.plex.direct:32400/security/token").mock(
+        return_value=httpx.Response(500)
+    )
+    assert (await owner.post(f"/api/servers/{sid}/player/direct", headers=CSRF)).json()[
+        "token"
+    ] is None
+    # Only one's own server, and not without the CSRF header.
+    assert (await owner.post("/api/servers/999/player/direct", headers=CSRF)).status_code == 404
+    assert (await owner.post(f"/api/servers/{sid}/player/direct")).status_code == 403

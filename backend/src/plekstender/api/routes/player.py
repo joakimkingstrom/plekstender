@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from typing import Annotated, Any
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Query, Request, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy import and_, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,6 +27,7 @@ from plekstender.api.deps import (
     CipherDep,
     DbDep,
     HttpDep,
+    PlexTvDep,
     SettingsDep,
     StreamHttpDep,
     UserDep,
@@ -34,13 +35,14 @@ from plekstender.api.deps import (
 from plekstender.api.routes.library.base import IMAGE_PATH
 from plekstender.api.routes.library.parts import _cover_of, _originals
 from plekstender.api.routes.previews import visible_track
-from plekstender.api.routes.servers import get_user_server, server_client
+from plekstender.api.routes.servers import get_user_server, server_client, user_plex_token
 from plekstender.api.schemas import (
     MIX_PATH,
     PLAYER_ID,
     STATION_PATH,
     AlbumNeighbourOut,
     CoverOf,
+    DirectConnection,
     HubItemOut,
     HubOut,
     LevelsOut,
@@ -48,6 +50,7 @@ from plekstender.api.schemas import (
     LyricsOut,
     LyricWordOut,
     PlayerSettings,
+    PlexDirectOut,
     PlexMixOut,
     QueueAdd,
     QueueCreate,
@@ -208,6 +211,46 @@ async def _queue_out(db: AsyncSession, us: UserServer, queue: Queue) -> QueueOut
             for i in queue.items
         ],
     )
+
+
+# --- straight from Plex -----------------------------------------------------------------
+
+
+@router.post("/direct", response_model=PlexDirectOut)
+async def direct(
+    server_id: int,
+    response: Response,
+    db: DbDep,
+    user: UserDep,
+    settings: SettingsDep,
+    http: HttpDep,
+    cipher: CipherDep,
+    plex: PlexTvDep,
+) -> PlexDirectOut:
+    """To play straight from Plex: the Plex server's addresses, as plex.tv lists them for the
+    person (on its own network first; its relay left out, as too slow for music), then the one
+    Plekstender uses, and a short-lived token for that server only (Plex's own, made now)."""
+    response.headers["Cache-Control"] = "no-store"
+    us, client = await _client(db, user, server_id, settings, http, cipher)
+    found: list[DirectConnection] = []
+    try:
+        for r in await plex.get_servers(user_plex_token(user, cipher)):
+            if r.client_identifier == us.server.machine_identifier:
+                found = [
+                    DirectConnection(uri=c.uri, local=c.local)
+                    for c in sorted(r.connections, key=lambda c: not c.local)
+                    if not c.relay
+                ]
+    except (httpx.HTTPError, PlexError) as exc:
+        log.info("Straight from Plex: plex.tv's addresses: %s", exc)
+    if us.connection_uri.rstrip("/") not in {c.uri.rstrip("/") for c in found}:
+        found.append(DirectConnection(uri=us.connection_uri, local=us.connection_kind == "local"))
+    try:
+        token = await client.delegation_token()
+    except (httpx.HTTPError, PlexError) as exc:
+        log.info("Straight from Plex: no short-lived token: %s", exc)
+        token = None
+    return PlexDirectOut(connections=found, token=token)
 
 
 # --- the stream -------------------------------------------------------------------------

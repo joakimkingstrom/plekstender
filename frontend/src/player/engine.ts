@@ -23,6 +23,7 @@ import { fadeIn, fadeOut, fadePlan, skipFade, type FadeOptions, type Press } fro
 import { isLossless, targetFor, type Target } from './quality'
 import { BANDS, boost, currentEqualiser, watchEqualiser, type Equaliser } from './equaliser'
 import { asAlbum, gainOf, NO_LEVELLING, trackDb, type Levelling } from './loudness'
+import { directUrl, giveUpDirect, isDirect, prepareDirect } from './plexDirect'
 import { fetchGuestDj, fetchRadioNext, specOf, type GuestDj, type StationRules, type StationSpec } from '../api/radio'
 
 /**
@@ -275,6 +276,9 @@ function wire(deck: Deck, n: number) {
   })
   el.addEventListener('error', () => {
     if (deck.itemId === null) return
+    // From Plex and it failed (Plex unreachable, the token run out): through Plekstender from
+    // now on, starting with this one (its retry below).
+    if (isDirect(el.src) && state.serverId !== null) giveUpDirect(state.serverId)
     if (mine()) void cantPlay()
     else deck.itemId = null // (the song loaded ahead failed: it's loaded again when it's its turn)
   })
@@ -665,11 +669,33 @@ export function streamTarget(item: QueueItem): Target | null {
 let tv: { serverId: number; base: string } | null = null
 let tvWanted = false
 
-/** Where a deck gets a track from: its now-playing screen while AirPlay is on, else the stream. */
+/** Where a deck gets a track from: its now-playing screen while AirPlay is on; else the file
+ * straight from Plex, when there's a way there and it's played as it is (plexDirect.ts); else
+ * through Plekstender. */
 function sourceFor(item: QueueItem): string {
   if (tv && tv.serverId === state.serverId)
     return `${tv.base}/${item.rating_key}.mp4${isLossless((item.codec ?? '').toLowerCase()) ? '?l=1' : ''}`
-  return streamUrl(state.serverId!, item.rating_key, streamTarget(item))
+  const target = streamTarget(item)
+  if (!target) {
+    void prepareDirect(state.serverId!) // (found once; until then, through Plekstender)
+    const direct = directUrl(state.serverId!, item)
+    if (direct) return direct
+  }
+  return streamUrl(state.serverId!, item.rating_key, target)
+}
+
+/** A deck's source. Straight from Plex, asked for as CORS (Plex allows it, or the probe would
+ * have failed), so its sound may go through Web Audio. */
+function setSource(el: HTMLAudioElement, item: QueueItem) {
+  const src = sourceFor(item)
+  if (isDirect(src)) el.crossOrigin = 'anonymous'
+  else el.removeAttribute('crossorigin')
+  el.src = src
+}
+
+/** Whether what's playing comes straight from Plex (the signal path says so). */
+export function playingFromPlex(): boolean {
+  return Boolean(decks && isDirect(playing().el.src))
 }
 
 /** The playing track again, from where it is (its source has changed). */
@@ -680,7 +706,7 @@ function reloadPlaying() {
   if (deck.itemId !== item.item_id) return
   const at = deck.el.currentTime
   const was = !deck.el.paused
-  deck.el.src = sourceFor(item)
+  setSource(deck.el, item)
   if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
   if (was) void deck.el.play().catch(() => undefined)
 }
@@ -715,7 +741,7 @@ let ownPause = false
 function load(deck: Deck, item: QueueItem, at = 0) {
   if (deck.itemId !== item.item_id) {
     deck.itemId = item.item_id
-    deck.el.src = sourceFor(item)
+    setSource(deck.el, item)
     applyVolume() // (its own level)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
   } else if (deck.el.readyState >= 1) {
@@ -817,7 +843,7 @@ async function cantPlay(): Promise<void> {
     retried.add(item.item_id)
     const at = state.position
     const wasPlaying = state.status === 'playing' || state.status === 'loading'
-    deck.el.src = sourceFor(item)
+    setSource(deck.el, item)
     if (at > 0) deck.el.addEventListener('loadedmetadata', () => (deck.el.currentTime = at), { once: true })
     if (wasPlaying) void deck.el.play().catch(() => undefined)
     return

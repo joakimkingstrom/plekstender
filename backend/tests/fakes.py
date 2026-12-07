@@ -628,6 +628,7 @@ class FakePlex:
             )
         )
         router.get(f"{SERVER_URI}/library/sections").mock(side_effect=self._sections)
+        router.get(f"{SERVER_URI}/security/token").mock(side_effect=self._delegation)
         router.get(f"{SERVER_URI}/library/sections/{SECTION}/collections").mock(
             side_effect=self.library.collections_list
         )
@@ -684,6 +685,12 @@ class FakePlex:
     def _user(self, request: httpx.Request) -> httpx.Response:
         account = ACCOUNTS.get(request.headers.get("X-Plex-Token", ""))
         return httpx.Response(200, json=account) if account else httpx.Response(401)
+
+    def _delegation(self, request: httpx.Request) -> httpx.Response:
+        token = request.headers.get("X-Plex-Token")
+        if token not in SERVER_TOKENS or request.url.params.get("type") != "delegation":
+            return httpx.Response(401)
+        return httpx.Response(200, json={"MediaContainer": {"token": f"transient-{token}"}})
 
     def _resources(self, request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json=RESOURCES[request.headers["X-Plex-Token"]])

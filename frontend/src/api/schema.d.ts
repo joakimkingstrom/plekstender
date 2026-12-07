@@ -2285,6 +2285,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/servers/{server_id}/player/direct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Direct
+         * @description To play straight from Plex: the Plex server's addresses, as plex.tv lists them for the
+         *     person (on its own network first; its relay left out, as too slow for music), then the one
+         *     Plekstender uses, and a short-lived token for that server only (Plex's own, made now).
+         */
+        post: operations["direct_api_servers__server_id__player_direct_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/servers/{server_id}/player/tracks/{rating_key}/stream": {
         parameters: {
             query?: never;
@@ -9346,6 +9368,16 @@ export interface components {
              */
             energy: number;
         };
+        /** DirectConnection */
+        DirectConnection: {
+            /** Uri */
+            uri: string;
+            /**
+             * Local
+             * @description On the Plex server's own network.
+             */
+            local: boolean;
+        };
         /** DupeFileOut */
         DupeFileOut: {
             /** File Id */
@@ -13322,6 +13354,18 @@ export interface components {
             listens: number;
         };
         /**
+         * PlexDirectOut
+         * @description What a player needs to play straight from Plex: the Plex server's addresses (on its own
+         *     network first; not Plex's relay), and a short-lived token for that server only. The player
+         *     tries them, and plays through Plekstender when none answers (or the token's missing).
+         */
+        PlexDirectOut: {
+            /** Connections */
+            connections: components["schemas"]["DirectConnection"][];
+            /** Token */
+            token: string | null;
+        };
+        /**
          * PlexMixOut
          * @description One of Plex's own mixes for the library ("Mixes for you"), played as Plexamp plays it.
          */
@@ -13774,6 +13818,11 @@ export interface components {
             item_id: number;
             /** Rating Key */
             rating_key: number;
+            /**
+             * Part
+             * @description Its file on the Plex server (/library/parts/...), to play it straight from Plex (see the player's direct).
+             */
+            part?: string | null;
             /**
              * Colour
              * @description Its album cover's main colour (#rrggbb), when worked out.
@@ -21271,6 +21320,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    direct_api_servers__server_id__player_direct_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                server_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlexDirectOut"];
+                };
             };
             /** @description Validation Error */
             422: {

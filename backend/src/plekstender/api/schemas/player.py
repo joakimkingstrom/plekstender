@@ -23,6 +23,11 @@ class QueueItemOut(BaseModel):
 
     item_id: int = Field(description="The item's id in the queue (a song can be in it twice).")
     rating_key: int
+    part: str | None = Field(
+        default=None,
+        description="Its file on the Plex server (/library/parts/...), to play it straight "
+        "from Plex (see the player's direct).",
+    )
     colour: str | None = Field(
         default=None, description="Its album cover's main colour (#rrggbb), when worked out."
     )
@@ -395,6 +400,20 @@ class GuestDjIn(BaseModel):
     after: int
     next: int | None = None
     avoid: list[int] = Field(default_factory=list, max_length=2000)
+
+
+class DirectConnection(BaseModel):
+    uri: str
+    local: bool = Field(description="On the Plex server's own network.")
+
+
+class PlexDirectOut(BaseModel):
+    """What a player needs to play straight from Plex: the Plex server's addresses (on its own
+    network first; not Plex's relay), and a short-lived token for that server only. The player
+    tries them, and plays through Plekstender when none answers (or the token's missing)."""
+
+    connections: list[DirectConnection]
+    token: str | None
 
 
 class RadioSong(BaseModel):

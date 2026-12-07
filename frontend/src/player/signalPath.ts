@@ -63,13 +63,14 @@ export const GRADE_PILL: Record<Grade, string> = {
 const db = (n: number) => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)} dB`
 
 /** `level`: the gain loudness levelling plays the track at (dB), when it's on for it.
- * `equalised`: the equaliser is on. */
+ * `equalised`: the equaliser is on. `fromPlex`: the file comes straight from Plex. */
 export function signalPath(
   item: QueueItem,
   out: Output,
   target: Target | null = null,
   level: number | null = null,
   equalised = false,
+  fromPlex = false,
 ): Step[] {
   const lossless = isLossless(item)
   const sent = rateSent(item, target)
@@ -104,7 +105,11 @@ export function signalPath(
     { name: 'Source', text: `${source}${lossless ? ' (lossless)' : ' (lossy)'}`, changed: false },
     target
       ? { name: 'Plex', text: `Converted by Plekstender to ${describeTarget(target)}`, changed: true }
-      : { name: 'Plex', text: 'Direct play: the file as it is, through Plekstender', changed: false },
+      : {
+          name: 'Plex',
+          text: `Direct play: the file as it is, ${fromPlex ? 'straight from Plex' : 'through Plekstender'}`,
+          changed: false,
+        },
     { name: 'Browser', text: browser, changed: resampled || quieter, better: level !== null || equalised },
     { name: 'Output', text: output, changed: false },
   ]

@@ -40,6 +40,7 @@ import {
   usePlayer,
   type PlayerState,
   setItemRating,
+  playingFromPlex,
 } from '../player/engine'
 import { formatLabel } from '../player/format'
 import { RateStars } from './RateStars'
@@ -508,7 +509,7 @@ function SignalPathPanel({ item, anchor, onClose }: { item: QueueItem; anchor: H
   const level = levelOfTrack(item)
   useEqualiser()
   const eq = equalised()
-  const steps = signalPath(item, out, target, level, eq)
+  const steps = signalPath(item, out, target, level, eq, playingFromPlex())
   useLayoutEffect(() => {
     const el = box.current
     const r = anchor?.getBoundingClientRect()

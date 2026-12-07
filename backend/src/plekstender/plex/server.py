@@ -131,6 +131,14 @@ class PlexServerClient:
             raise PlexError("server identity response had no machineIdentifier")
         return machine_id
 
+    async def delegation_token(self) -> str | None:
+        """A short-lived token for this server only (Plex's "transient" token, as Plex hands
+        a Chromecast or a Sonos speaker): for a player that talks to Plex itself, rather than
+        the person's own long-lived one. None when Plex has none to give."""
+        data = await self._get("/security/token", params={"type": "delegation", "scope": "all"})
+        token = data.get("MediaContainer", {}).get("token")
+        return token if isinstance(token, str) and token else None
+
     async def library_sections(self) -> list[LibrarySection]:
         data = await self._get("/library/sections")
         dirs = data.get("MediaContainer", {}).get("Directory", [])

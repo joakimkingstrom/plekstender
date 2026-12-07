@@ -106,10 +106,12 @@ class QueueItem:
     album_peak: float | None
     start_ramp: list[tuple[float, float]] = field(default_factory=list)
     end_ramp: list[tuple[float, float]] = field(default_factory=list)
+    # Its file on the Plex server (/library/parts/...), to play it straight from Plex.
+    part: str | None = None
 
 
 def queue_item(item: dict[str, Any]) -> QueueItem:
-    media, _part, stream = _audio_stream(item)
+    media, part, stream = _audio_stream(item)
     return QueueItem(
         item_id=int(item["playQueueItemID"]),
         rating_key=int(item["ratingKey"]),
@@ -133,6 +135,7 @@ def queue_item(item: dict[str, Any]) -> QueueItem:
         album_peak=_float(stream.get("albumPeak")),
         start_ramp=parse_ramp(stream.get("startRamp")),
         end_ramp=parse_ramp(stream.get("endRamp")),
+        part=part.get("key") if str(part.get("key") or "").startswith("/library/parts/") else None,
     )
 
 
