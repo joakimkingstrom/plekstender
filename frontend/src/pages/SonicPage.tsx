@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorMessage } from '../api/client'
 import { useActiveServer } from '../api/library'
-import { streamUrl } from '../api/player'
 import {
   useAnswerFollow,
   useAnswerHeavier,
@@ -16,7 +15,7 @@ import {
   type SonicKind,
   type SonicTrack,
 } from '../api/sonic'
-import { playClip, stopAudio } from '../audio'
+import { stopAudio } from '../audio'
 import { PlayButton } from '../components/PlayButton'
 import { Segmented } from '../components/Segmented'
 import { Badge, Button, Card, Notice, Spinner } from '../components/ui'
@@ -46,7 +45,6 @@ const SETS: Record<string, string> = {
   effnet: 'EffNet, by track',
   all: 'All of them together',
 }
-const CLIP_SECONDS = 20
 /** What the gate asks of the dial: this share of held-back answers agreed with. */
 const DIAL_TARGET = 0.8
 
@@ -54,18 +52,9 @@ function name(track: SonicTrack): string {
   return track.artist ? `${track.artist} · ${track.title}` : track.title
 }
 
-/** Play a stretch from the middle of a track, where it's most itself (not its intro). */
-function playMiddle(serverId: number, track: SonicTrack) {
-  const start = track.duration_ms ? Math.max(0, Math.min(track.duration_ms * 0.4, track.duration_ms - CLIP_SECONDS * 1000)) : 30_000
-  void playClip(
-    `track:${serverId}:${track.rating_key}`,
-    { rating_key: track.rating_key, url: streamUrl(serverId, track.rating_key), start_ms: Math.round(start), quiet_intro: false },
-    CLIP_SECONDS,
-  ).catch(() => undefined)
-}
-
+/** A track's preview: forty seconds from where its music starts. */
 function Listen({ serverId, track, label }: { serverId: number; track: SonicTrack; label: string }) {
-  return <PlayButton serverId={serverId} ratingKey={track.rating_key} title={label} onPlay={() => playMiddle(serverId, track)} />
+  return <PlayButton serverId={serverId} ratingKey={track.rating_key} title={label} />
 }
 
 function percent(share: number): string {
