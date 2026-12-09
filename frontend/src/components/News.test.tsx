@@ -7,6 +7,8 @@ import { NewsAdminCard, NewsList, NewsSources } from './News'
 const json = (d: unknown) => new Response(JSON.stringify(d), { headers: { 'content-type': 'application/json' } })
 let on: boolean
 let sent: unknown[]
+/** The account answers with what was saved (as the server does). */
+let keeps: boolean
 const story = (id: number, title: string, artists: { rating_key: number; name: string }[] = []) => ({
   id,
   title,
@@ -21,6 +23,7 @@ const story = (id: number, title: string, artists: { rating_key: number; name: s
 beforeEach(() => {
   on = true
   sent = []
+  keeps = false
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: Request) => {
@@ -36,8 +39,9 @@ beforeEach(() => {
           { id: 7, name: 'A blog', yours: true, left_out: true },
         ])
       if (url.pathname === '/api/auth/me/preferences') {
-        sent.push([url.pathname, await input.json()])
-        return json({})
+        const body = await input.json()
+        sent.push([url.pathname, body])
+        return json(keeps ? { preferences: body } : {})
       }
       if (url.pathname.startsWith('/api/news/admin')) {
         if (input.method === 'PUT') sent.push([url.pathname, await input.json()])
@@ -80,6 +84,22 @@ it('lists the stories, the ones about your artists marked, each opening on its s
   expect(link.getAttribute('target')).toBe('_blank')
   expect(screen.getByText('Radiohead')).toBeTruthy()
   expect(link.querySelector('img')?.getAttribute('src')).toBe('/api/news/stories/1/picture')
+})
+
+it("has an X on a story about your artists: no more news about them, until they're back in (the cog)", async () => {
+  keeps = true
+  show(
+    <>
+      <NewsList serverId={1} />
+      <NewsSources />
+    </>,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: 'No more news about Radiohead' }))
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_artists_out: ['Radiohead'] }]))
+  // (Only stories about your artists have one.)
+  expect(screen.getAllByRole('button', { name: /No more news about/ })).toHaveLength(1)
+  fireEvent.click(await screen.findByRole('button', { name: 'News about Radiohead again' }))
+  await waitFor(() => expect(sent.at(-1)).toMatchObject(['/api/auth/me/preferences', { news_artists_out: [] }]))
 })
 
 it('says when news is off', async () => {

@@ -21,6 +21,17 @@ import { fieldFrame } from './looks'
 
 type Feed = Schemas['NewsFeedOut']
 
+/** (As many artists as the account keeps left out of the news.) */
+const MOST_ARTISTS_OUT = 500
+
+const cross = (
+  <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+    <path d="M6 6l12 12M18 6 6 18" />
+  </svg>
+)
+
+const said = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0])
+
 /**
  * Music news: the latest stories from the feeds (the server's, an admin's choice, and your
  * own), the ones about artists in your library first and marked; a click opens the story on
@@ -28,6 +39,18 @@ type Feed = Schemas['NewsFeedOut']
  */
 export function NewsList({ serverId, artists = false }: { serverId: number; artists?: boolean }) {
   const found = useNews(serverId, artists ? 'artists' : 'all')
+  const me = useMe()
+  const save = useSetPreferences()
+  const qc = useQueryClient()
+  /** A story's X: no more news about its artists (back in from a news widget's cog). */
+  const leaveOut = (names: string[]) => {
+    const out = me.data?.preferences?.news_artists_out ?? []
+    const known = new Set(out.map((n) => n.toLowerCase()))
+    save.mutate(
+      { news_artists_out: [...out, ...names.filter((n) => !known.has(n.toLowerCase()))].slice(-MOST_ARTISTS_OUT) },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+    )
+  }
   if (found.isPending) return <Spinner small />
   if (found.isError) return <Notice tone="error">{errorMessage(found.error)}</Notice>
   if (!found.data.enabled)
@@ -45,8 +68,13 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
     <div className="h-full overflow-y-auto overscroll-y-contain">
       <ul className="space-y-1" aria-label={artists ? 'News feed' : 'Music news'}>
         {stories.map((s) => (
-          <li key={s.id}>
-            <a href={s.link} target="_blank" rel="noopener noreferrer" className="group flex gap-3 rounded-lg p-1.5 hover:bg-surface-2">
+          <li key={s.id} className="flex items-start gap-1">
+            <a
+              href={s.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group flex min-w-0 flex-1 gap-3 rounded-lg p-1.5 hover:bg-surface-2"
+            >
               {s.picture ? (
                 <img
                   src={`/api/news/stories/${s.id}/picture`}
@@ -83,6 +111,20 @@ export function NewsList({ serverId, artists = false }: { serverId: number; arti
                 </span>
               </span>
             </a>
+            {s.artists.length > 0 && (
+              <span className="mt-1.5 shrink-0">
+                <Tooltip content={`No more news about ${said(s.artists.map((a) => a.name))}`}>
+                  <button
+                    type="button"
+                    aria-label={`No more news about ${said(s.artists.map((a) => a.name))}`}
+                    onClick={() => leaveOut(s.artists.map((a) => a.name))}
+                    className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-danger"
+                  >
+                    {cross}
+                  </button>
+                </Tooltip>
+              </span>
+            )}
           </li>
         ))}
       </ul>
@@ -108,6 +150,12 @@ export function NewsSources() {
       { news_left_out: on ? out.filter((x) => x !== id) : [...out, id] },
       { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
     )
+  const artistsOut = me.data?.preferences?.news_artists_out ?? []
+  const backIn = (name: string) =>
+    save.mutate(
+      { news_artists_out: artistsOut.filter((n) => n !== name) },
+      { onSuccess: () => qc.invalidateQueries({ queryKey: ['news'] }) },
+    )
   return (
     <div>
       <p className="mb-2 text-sm font-semibold">News from</p>
@@ -125,6 +173,28 @@ export function NewsSources() {
             </li>
           ))}
         </ul>
+      )}
+      {artistsOut.length > 0 && (
+        <>
+          <p className="mb-2 mt-4 text-sm font-semibold">No news about</p>
+          <ul className="max-h-40 space-y-1 overflow-y-auto" aria-label="Artists left out of the news">
+            {artistsOut.map((name) => (
+              <li key={name} className="flex items-center justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate">{name}</span>
+                <Tooltip content={`News about ${name} again`}>
+                  <button
+                    type="button"
+                    aria-label={`News about ${name} again`}
+                    onClick={() => backIn(name)}
+                    className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-text"
+                  >
+                    {cross}
+                  </button>
+                </Tooltip>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       <p className="mt-3 text-xs text-muted">
         For both news widgets. Feeds of your own:{' '}

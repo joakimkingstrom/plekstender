@@ -79,11 +79,14 @@ async def stories(
     limit: Annotated[int, Query(ge=1, le=100)] = 40,
 ) -> NewsOut:
     """The latest stories from the instance's feeds and your own, the ones about artists in
-    your library first and marked (`about=artists`: only those)."""
+    your library first and marked (`about=artists`: only those). Artists in
+    `Preferences.news_artists_out` aren't marked: their stories are news like any other."""
     if not await enabled(db):
         return NewsOut(enabled=False, stories=[])
     us = await get_user_server(db, user, server_id)
-    left_out = Preferences.model_validate(user.preferences or {}).news_left_out
+    prefs = Preferences.model_validate(user.preferences or {})
+    left_out = prefs.news_left_out
+    artists_out = {normalise_artist(n) for n in prefs.news_artists_out}
     rows = await db.execute(
         select(NewsItem, NewsFeed.title, NewsFeed.url)
         .join(NewsFeed, NewsFeed.id == NewsItem.feed_id)
@@ -105,7 +108,12 @@ async def stories(
         )
         .where(Artist.server_id == us.server_id, Artist.section_key.in_(us.music_section_keys))
     )
-    names = {normalise_artist(t): (k, t) for k, t in artists.all() if t}
+    # (Artists you've left out, a story's X, aren't looked for.)
+    names = {
+        key: (k, t)
+        for k, t in artists.all()
+        if t and (key := normalise_artist(t)) not in artists_out
+    }
     out: list[NewsStoryOut] = []
     seen: set[str] = set()
     for item, feed_title, feed_url in rows.all():
