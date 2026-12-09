@@ -5369,7 +5369,8 @@ export interface paths {
         /**
          * Stories
          * @description The latest stories from the instance's feeds and your own, the ones about artists in
-         *     your library first and marked (`about=artists`: only those).
+         *     your library first and marked (`about=artists`: only those). Artists in
+         *     `Preferences.news_artists_out` aren't marked: their stories are news like any other.
          */
         get: operations["stories_api_news_get"];
         put?: never;
@@ -13592,6 +13593,11 @@ export interface components {
              * @description Play's news widgets: the feeds (by id) whose stories you've left out.
              */
             news_left_out?: number[];
+            /**
+             * News Artists Out
+             * @description Play's news widgets: the artists (by name) whose news you've left out (a story's X): stories are no longer marked as about them.
+             */
+            news_artists_out?: string[];
             /**
              * Today Charts
              * @description Play's Today in music: the charts whose number ones it shows (Billboard Hot 100, the UK singles chart, Sverigetopplistan).

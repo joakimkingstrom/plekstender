@@ -4,9 +4,9 @@ the Tracks view, the home page, the intro game, releases, gig playlists."""
 from __future__ import annotations
 
 import datetime as dt
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from plekstender.api.schemas.themes import BUILT_IN_STYLES, ThemeDefinition
 from plekstender.player.transcode import Quality
@@ -500,6 +500,12 @@ class Preferences(BaseModel):
         default_factory=list,
         max_length=200,
         description="Play's news widgets: the feeds (by id) whose stories you've left out.",
+    )
+    news_artists_out: list[Annotated[str, StringConstraints(min_length=1, max_length=200)]] = Field(
+        default_factory=list,
+        max_length=500,
+        description="Play's news widgets: the artists (by name) whose news you've left out "
+        "(a story's X): stories are no longer marked as about them.",
     )
     today_charts: list[TodayChart] = Field(
         default_factory=lambda: list(TODAY_CHARTS),

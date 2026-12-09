@@ -114,6 +114,16 @@ async def test_news(app: FastAPI, plex: FakePlex, monkeypatch: pytest.MonkeyPatc
     assert (await owner.get("/api/news", params={"server_id": sid})).json()["stories"] == []
     assert (await owner.get("/api/news/sources")).json()[0]["left_out"] is True
     await owner.put("/api/auth/me/preferences", json={"news_left_out": []}, headers=CSRF)
+    # An artist left out (a story's X): the story is news like any other, until they're back.
+    put = await owner.put(
+        "/api/auth/me/preferences", json={"news_artists_out": ["radiohead"]}, headers=CSRF
+    )
+    assert put.status_code == 200, put.text
+    got = (await owner.get("/api/news", params={"server_id": sid})).json()
+    assert len(got["stories"]) == 3 and not any(s["artists"] for s in got["stories"])
+    only = (await owner.get("/api/news", params={"server_id": sid, "about": "artists"})).json()
+    assert only["stories"] == []
+    await owner.put("/api/auth/me/preferences", json={"news_artists_out": []}, headers=CSRF)
     pic = await owner.get(f"/api/news/stories/{first['id']}/picture")
     assert pic.status_code == 200 and pic.headers["content-type"] == "image/jpeg"
 
